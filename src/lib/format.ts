@@ -1,0 +1,36 @@
+export function formatDate(date: Date | string | null | undefined): string {
+  if (!date) return "TBD";
+  const d = typeof date === "string" ? new Date(date) : date;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
+
+export function formatDateTimeInput(date: Date | string | null | undefined): string {
+  if (!date) return "";
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d.toISOString().slice(0, 10);
+}
+
+export const PLACEMENT_TYPE_LABELS: Record<string, string> = {
+  INTERNSHIP: "Internship",
+  FULL_TIME: "Full-Time",
+  INTERN_PPO: "Internship + PPO",
+};
+
+export const ROUND_TYPE_LABELS: Record<string, string> = {
+  APTITUDE: "Aptitude",
+  CODING: "Coding",
+  TECHNICAL: "Technical Interview",
+  HR: "HR Interview",
+  GD: "Group Discussion",
+  OTHER: "Other",
+};
+
+export const DIFFICULTY_LABELS: Record<string, string> = {
+  EASY: "Easy",
+  MEDIUM: "Medium",
+  HARD: "Hard",
+};
