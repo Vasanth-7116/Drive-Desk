@@ -3,6 +3,12 @@ import { DriveStatus, PlacementType } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 
+const ALLOWED_TRANSITIONS: Record<DriveStatus, DriveStatus[]> = {
+  UPCOMING: ["UPCOMING", "ONGOING"],
+  ONGOING: ["ONGOING", "COMPLETED"],
+  COMPLETED: ["COMPLETED", "ONGOING"],
+};
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -15,15 +21,104 @@ export async function PATCH(
   const { id } = await params;
   const body = await request.json();
 
-  const existing = await db.drive.findUnique({ where: { id } });
+  const existing = await db.drive.findUnique({
+    where: { id },
+    include: { rounds: { orderBy: { roundNumber: "asc" } } },
+  });
   if (!existing) {
     return NextResponse.json({ error: "Drive not found" }, { status: 404 });
   }
 
-  const status =
-    body.status === "COMPLETED" || body.status === "UPCOMING"
-      ? (body.status as DriveStatus)
-      : existing.status;
+  let nextStatus: DriveStatus = existing.status;
+  if (typeof body.status === "string") {
+    if (!["UPCOMING", "ONGOING", "COMPLETED"].includes(body.status)) {
+      return NextResponse.json({ error: "Invalid drive status" }, { status: 400 });
+    }
+    const requestedStatus = body.status as DriveStatus;
+    if (!ALLOWED_TRANSITIONS[existing.status].includes(requestedStatus)) {
+      return NextResponse.json(
+        {
+          error:
+            "Drives cannot skip stages or move back to Upcoming (Upcoming → Ongoing → Past, or reopen Past → Ongoing).",
+        },
+        { status: 400 }
+      );
+    }
+    nextStatus = requestedStatus;
+  }
+
+  const nextRoleTitle =
+    typeof body.roleTitle === "string" ? body.roleTitle.trim() : existing.roleTitle;
+  const nextPackage =
+    body.package !== undefined ? String(body.package).trim() || null : existing.package;
+  const nextStipend =
+    body.stipend !== undefined ? String(body.stipend).trim() || null : existing.stipend;
+  const nextOfferDetails =
+    body.offerDetails !== undefined
+      ? String(body.offerDetails).trim() || null
+      : existing.offerDetails;
+
+  let nextStudentsPlaced = existing.studentsPlaced;
+  if (body.studentsPlaced !== undefined) {
+    if (body.studentsPlaced === "" || body.studentsPlaced === null) {
+      nextStudentsPlaced = null;
+    } else {
+      const parsed = Number(body.studentsPlaced);
+      if (!Number.isInteger(parsed) || parsed < 0) {
+        return NextResponse.json(
+          { error: "Students placed must be a non-negative whole number." },
+          { status: 400 }
+        );
+      }
+      nextStudentsPlaced = parsed;
+    }
+  }
+
+  // Enforce all rounds completed before transitioning ONGOING -> COMPLETED
+  if (existing.status === "ONGOING" && nextStatus === "COMPLETED") {
+    if (existing.rounds.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Add and complete at least one round in Manage Rounds before completing the drive.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const incompleteRounds = existing.rounds.filter(
+      (r) => r.status !== "COMPLETED"
+    );
+    if (incompleteRounds.length > 0) {
+      const roundList = incompleteRounds
+        .map((r) => `Round ${r.roundNumber}`)
+        .join(", ");
+      return NextResponse.json(
+        {
+          error: `Cannot complete drive until all rounds are Completed. Still pending: ${roundList}.`,
+        },
+        { status: 400 }
+      );
+    }
+  }
+
+  // Enforce final details whenever transitioning to or updating a COMPLETED drive
+  if (nextStatus === "COMPLETED") {
+    if (
+      nextStudentsPlaced === null ||
+      !nextRoleTitle ||
+      (!nextPackage && !nextStipend) ||
+      !nextOfferDetails
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Completing a drive requires final details: role title, students placed, package/stipend, and offer details.",
+        },
+        { status: 400 }
+      );
+    }
+  }
 
   const placementType =
     typeof body.placementType === "string" &&
@@ -51,10 +146,7 @@ export async function PATCH(
     return tx.drive.update({
       where: { id },
       data: {
-        roleTitle:
-          typeof body.roleTitle === "string" && body.roleTitle.trim()
-            ? body.roleTitle.trim()
-            : existing.roleTitle,
+        roleTitle: nextRoleTitle || existing.roleTitle,
         driveDate:
           typeof body.driveDate === "string" && body.driveDate
             ? new Date(body.driveDate)
@@ -65,26 +157,20 @@ export async function PATCH(
               ? new Date(body.registrationDeadline)
               : null
             : existing.registrationDeadline,
-        status,
+        status: nextStatus,
         placementType,
-        package:
-          body.package !== undefined
-            ? (String(body.package).trim() || null)
-            : existing.package,
-        stipend:
-          body.stipend !== undefined
-            ? (String(body.stipend).trim() || null)
-            : existing.stipend,
+        package: nextPackage,
+        stipend: nextStipend,
         internshipDuration:
           body.internshipDuration !== undefined
-            ? (String(body.internshipDuration).trim() || null)
+            ? String(body.internshipDuration).trim() || null
             : existing.internshipDuration,
-        studentsPlaced:
-          body.studentsPlaced !== undefined
-            ? body.studentsPlaced === "" || body.studentsPlaced === null
-              ? null
-              : Number(body.studentsPlaced)
-            : existing.studentsPlaced,
+        studentsPlaced: nextStudentsPlaced,
+        offerDetails: nextOfferDetails,
+        eligibleBatch:
+          body.eligibleBatch !== undefined
+            ? String(body.eligibleBatch).trim() || null
+            : existing.eligibleBatch,
         minCgpa:
           body.minCgpa !== undefined && body.minCgpa !== ""
             ? Number(body.minCgpa)
@@ -95,7 +181,7 @@ export async function PATCH(
             : existing.arrearsAllowed,
         notes:
           body.notes !== undefined
-            ? (String(body.notes).trim() || null)
+            ? String(body.notes).trim() || null
             : existing.notes,
       },
     });

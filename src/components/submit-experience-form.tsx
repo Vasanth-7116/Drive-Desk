@@ -28,6 +28,13 @@ interface DriveOption {
   }[];
 }
 
+function getNextRoundNumber(
+  rounds: { roundNumber: number }[] | undefined
+): number {
+  if (!rounds || rounds.length === 0) return 1;
+  return Math.max(...rounds.map((r) => r.roundNumber)) + 1;
+}
+
 export function SubmitExperienceForm({
   drives,
   defaultDriveId,
@@ -36,10 +43,15 @@ export function SubmitExperienceForm({
   defaultDriveId?: string;
 }) {
   const router = useRouter();
-  const [driveId, setDriveId] = useState(defaultDriveId ?? drives[0]?.id ?? "");
+  const initialDriveId = defaultDriveId ?? drives[0]?.id ?? "";
+  const initialDrive = drives.find((d) => d.id === initialDriveId);
+
+  const [driveId, setDriveId] = useState(initialDriveId);
   const [roundMode, setRoundMode] = useState<"existing" | "new">("existing");
   const [roundId, setRoundId] = useState("");
-  const [roundNumber, setRoundNumber] = useState("1");
+  const [roundNumber, setRoundNumber] = useState(() =>
+    String(getNextRoundNumber(initialDrive?.rounds))
+  );
   const [roundType, setRoundType] = useState("TECHNICAL");
   const [roundDescription, setRoundDescription] = useState("");
   const [text, setText] = useState("");
@@ -55,8 +67,14 @@ export function SubmitExperienceForm({
   );
 
   const availableRounds = selectedDrive?.rounds ?? [];
+  const nextRoundNumber = getNextRoundNumber(availableRounds);
   const effectiveMode =
     availableRounds.length === 0 ? "new" : roundMode;
+
+  const duplicateRound =
+    effectiveMode === "new"
+      ? availableRounds.find((r) => r.roundNumber === Number(roundNumber))
+      : undefined;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -88,9 +106,19 @@ export function SubmitExperienceForm({
 
       setText("");
       setTopicTags("");
+      if (effectiveMode === "new" && data.question?.roundId) {
+        setRoundMode("existing");
+        setRoundId(data.question.roundId);
+        setRoundDescription("");
+        setRoundNumber(String(nextRoundNumber + 1));
+      }
+
+      const isApproved = data.question?.status === "APPROVED";
       setSuccess(
-        data.question?.status === "APPROVED"
+        isApproved
           ? "Question published immediately!"
+          : data.createdNewRound
+          ? "New round added! Your question is pending moderator approval."
           : "Submitted! A moderator will review and publish it shortly."
       );
       router.refresh();
@@ -106,20 +134,23 @@ export function SubmitExperienceForm({
       <CardHeader>
         <CardTitle>Submit Interview Question</CardTitle>
         <CardDescription>
-          Help juniors prepare by sharing questions asked in a drive round.
+          Help juniors prepare by sharing questions asked in a past drive round.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <Label htmlFor="sub-drive">Campus Drive</Label>
+            <Label htmlFor="sub-drive">Past Campus Drive</Label>
             <select
               id="sub-drive"
               required
               value={driveId}
               onChange={(e) => {
-                setDriveId(e.target.value);
+                const nextId = e.target.value;
+                setDriveId(nextId);
                 setRoundId("");
+                const nextDrive = drives.find((d) => d.id === nextId);
+                setRoundNumber(String(getNextRoundNumber(nextDrive?.rounds)));
               }}
               className="mt-1.5 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
             >
@@ -146,7 +177,10 @@ export function SubmitExperienceForm({
                 type="button"
                 size="sm"
                 variant={effectiveMode === "new" ? "default" : "outline"}
-                onClick={() => setRoundMode("new")}
+                onClick={() => {
+                  setRoundMode("new");
+                  setRoundNumber(String(nextRoundNumber));
+                }}
               >
                 Add New Round
               </Button>
@@ -213,6 +247,15 @@ export function SubmitExperienceForm({
                   className="mt-1.5"
                 />
               </div>
+              {duplicateRound && (
+                <p className="text-xs text-destructive sm:col-span-3">
+                  Round {duplicateRound.roundNumber} (
+                  {ROUND_TYPE_LABELS[duplicateRound.type] ??
+                    duplicateRound.type}
+                  ) already exists for this drive. Next unused round is{" "}
+                  {nextRoundNumber}.
+                </p>
+              )}
             </div>
           )}
 
@@ -262,7 +305,7 @@ export function SubmitExperienceForm({
             </p>
           )}
 
-          <Button type="submit" disabled={submitting}>
+          <Button type="submit" disabled={submitting || Boolean(duplicateRound)}>
             {submitting ? "Submitting..." : "Submit Question"}
           </Button>
         </form>

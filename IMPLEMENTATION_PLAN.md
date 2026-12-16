@@ -27,9 +27,9 @@ All tables pushed via `npx prisma db push` and seeded via `npx tsx prisma/seed.t
 - [x] `User` (`user` table: Better Auth fields + `role` [`STUDENT` | `MODERATOR` | `ADMIN`], `departmentId`, `year`, `cgpa`)
 - [x] `Session`, `Account`, `Verification` (Better Auth tables)
 - [x] `Company` (`id`, `name`, `website`, `description`, `logoUrl`) — seeded: Zoho Corporation, Freshworks, TCS Digital
-- [x] `Drive` (`id`, `companyId`, `roleTitle`, `driveDate`, `registrationDeadline`, `status`, `placementType`, `package`, `stipend`, `internshipDuration`, `studentsPlaced`, `minCgpa`, `arrearsAllowed`, `notes`)
+- [x] `Drive` (`id`, `companyId`, `roleTitle`, `driveDate`, `registrationDeadline`, `status` [`UPCOMING` | `ONGOING` | `COMPLETED`], `placementType`, `package`, `stipend`, `internshipDuration`, `studentsPlaced`, `offerDetails`, `minCgpa`, `arrearsAllowed`, `notes`)
 - [x] `DriveDepartment` (`driveId`, `departmentId`)
-- [x] `Round` (`id`, `driveId`, `roundNumber`, `type`, `description`)
+- [x] `Round` (`id`, `driveId`, `roundNumber`, `type`, `status` [`UPCOMING` | `IN_PROGRESS` | `COMPLETED`], `roundDate`, `shortlistedCount`, `description`, `updatedAt`)
 - [x] `Question` (`id`, `roundId`, `text`, `topicTags`, `difficulty`, `submittedById`, `status`)
 - [x] `Resource` (`id`, `companyId`, `title`, `type` [`PDF` | `LINK` | `NOTE`], `url`, `content`, `topicTags`, `uploadedById`)
 - [x] `AiInsight` (`id`, `companyId`, `mostAskedTopics`, `roundPattern`, `prepSummary`, `generatedAt`)
@@ -48,10 +48,11 @@ All tables pushed via `npx prisma db push` and seeded via `npx tsx prisma/seed.t
 - [x] Student profile completion ([src/app/profile/page.tsx](./src/app/profile/page.tsx), [src/app/api/profile/route.ts](./src/app/api/profile/route.ts)) for department, graduation year, and CGPA
 - [x] Home dashboard ([src/app/page.tsx](./src/app/page.tsx)) with summary metrics, bookmarked companies, department-filtered upcoming drives, and recent past drives
 - [x] Upcoming drives ([src/app/drives/upcoming/page.tsx](./src/app/drives/upcoming/page.tsx)) with search, department, placement type, and profile eligibility filters
+- [x] Ongoing placements ([src/app/drives/ongoing/page.tsx](./src/app/drives/ongoing/page.tsx), [src/components/ongoing-drive-card.tsx](./src/components/ongoing-drive-card.tsx)) with department filter, round progress indicator, completed/current/upcoming timeline, shortlisted counts, and last-updated timestamp
 - [x] Past drives ([src/app/drives/past/page.tsx](./src/app/drives/past/page.tsx)) with search, company, department, and year filters
-- [x] Drive detail page ([src/app/drives/[id]/page.tsx](./src/app/drives/%5Bid%5D/page.tsx)) with eligibility, rounds, and approved questions
+- [x] Drive detail page ([src/app/drives/[id]/page.tsx](./src/app/drives/%5Bid%5D/page.tsx)) with eligibility, live/completed round breakdown, final offer summary, and submitter privacy (visible only to `MODERATOR` / `ADMIN`)
 - [x] Company page ([src/app/companies/[id]/page.tsx](./src/app/companies/%5Bid%5D/page.tsx)) with drive history, resources, bookmark toggle, approved questions, and computed Most Asked Topics & Typical Round Pattern
-- [x] Admin panel ([src/app/admin/page.tsx](./src/app/admin/page.tsx)) + APIs (`/api/admin/drives`, `/api/admin/drives/[id]`, `/api/admin/companies`, `/api/admin/departments`, `/api/admin/users/[id]`)
+- [x] Admin panel ([src/app/admin/page.tsx](./src/app/admin/page.tsx)) + APIs (`/api/admin/drives`, `/api/admin/drives/[id]`, `/api/admin/drives/[id]/rounds`, `/api/admin/rounds/[roundId]`, `/api/admin/companies`, `/api/admin/departments`, `/api/admin/users/[id]`) enforcing `UPCOMING → ONGOING → COMPLETED` lifecycle and required completion details
 
 ### Phase 2: Community Content & Deterministic Insights
 - [x] Guided experience submission ([src/app/submit/page.tsx](./src/app/submit/page.tsx), [src/app/api/questions/route.ts](./src/app/api/questions/route.ts)) supporting existing or new rounds + personal submission status list

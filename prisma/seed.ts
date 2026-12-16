@@ -1,4 +1,5 @@
-import { PrismaClient, DriveStatus, PlacementType, RoundType, Difficulty, ModerationStatus, ResourceType } from "@prisma/client";
+import { PrismaClient, DriveStatus, PlacementType, RoundStatus, RoundType, Difficulty, ModerationStatus, ResourceType } from "@prisma/client";
+import { hashPassword } from "better-auth/crypto";
 
 const prisma = new PrismaClient();
 
@@ -53,6 +54,75 @@ async function main() {
     },
   });
 
+  // Demo Student & Demo Moderator with Better Auth credential accounts
+  const demoStudentPasswordHash = await hashPassword("DemoStudent@123");
+  const demoStudent = await prisma.user.upsert({
+    where: { email: "student.demo@campus.local" },
+    update: {
+      name: "Aarav Kumar (Demo Student)",
+      role: "STUDENT",
+      departmentId: deptByCode["CSE"].id,
+      year: 2027,
+      cgpa: 8.4,
+    },
+    create: {
+      id: "demo-student-user",
+      name: "Aarav Kumar (Demo Student)",
+      email: "student.demo@campus.local",
+      emailVerified: true,
+      role: "STUDENT",
+      departmentId: deptByCode["CSE"].id,
+      year: 2027,
+      cgpa: 8.4,
+    },
+  });
+
+  await prisma.account.upsert({
+    where: { id: "demo-student-credential" },
+    update: { password: demoStudentPasswordHash, userId: demoStudent.id, accountId: demoStudent.id },
+    create: {
+      id: "demo-student-credential",
+      accountId: demoStudent.id,
+      providerId: "credential",
+      userId: demoStudent.id,
+      password: demoStudentPasswordHash,
+    },
+  });
+
+  const demoModPasswordHash = await hashPassword("DemoMod@123");
+  const demoModerator = await prisma.user.upsert({
+    where: { email: "moderator.demo@campus.local" },
+    update: {
+      name: "Priya Nair (Demo Moderator)",
+      role: "MODERATOR",
+      departmentId: deptByCode["IT"].id,
+      year: 2026,
+      cgpa: 8.9,
+    },
+    create: {
+      id: "demo-moderator-user",
+      name: "Priya Nair (Demo Moderator)",
+      email: "moderator.demo@campus.local",
+      emailVerified: true,
+      role: "MODERATOR",
+      departmentId: deptByCode["IT"].id,
+      year: 2026,
+      cgpa: 8.9,
+    },
+  });
+
+  await prisma.account.upsert({
+    where: { id: "demo-moderator-credential" },
+    update: { password: demoModPasswordHash, userId: demoModerator.id, accountId: demoModerator.id },
+    create: {
+      id: "demo-moderator-credential",
+      accountId: demoModerator.id,
+      providerId: "credential",
+      userId: demoModerator.id,
+      password: demoModPasswordHash,
+    },
+  });
+
   const zoho = await prisma.company.upsert({
     where: { name: "Zoho Corporation" },
     update: {},
@@ -83,6 +153,17 @@ async function main() {
       website: "https://www.tcs.com/careers",
       description:
         "Mass + digital campus hiring with aptitude, coding, and technical + HR panel interviews.",
+    },
+  });
+
+  const chargebee = await prisma.company.upsert({
+    where: { name: "Chargebee" },
+    update: {},
+    create: {
+      name: "Chargebee",
+      website: "https://www.chargebee.com/company/careers/",
+      description:
+        "Subscription billing & revenue growth SaaS platform. Evaluates problem solving, clean REST/SQL design, and system thinking.",
     },
   });
 
@@ -385,6 +466,537 @@ async function main() {
       ],
     });
   }
+
+  // Ensure existing COMPLETED drives have rounds marked COMPLETED
+  await prisma.round.updateMany({
+    where: {
+      drive: { status: DriveStatus.COMPLETED },
+      status: RoundStatus.UPCOMING,
+    },
+    data: { status: RoundStatus.COMPLETED },
+  });
+
+  // Ensure at least one ONGOING drive exists for testing the 3-stage lifecycle
+  const ongoingCount = await prisma.drive.count({
+    where: { status: DriveStatus.ONGOING },
+  });
+
+  if (ongoingCount === 0) {
+    const now = new Date();
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+    const inTwoDays = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
+
+    await prisma.drive.create({
+      data: {
+        companyId: chargebee.id,
+        roleTitle: "Product Engineer (Intern + PPO)",
+        driveDate: twoDaysAgo,
+        status: DriveStatus.ONGOING,
+        placementType: PlacementType.INTERN_PPO,
+        package: "14.5 LPA",
+        stipend: "₹40,000 / month",
+        internshipDuration: "6 months",
+        minCgpa: 7.5,
+        arrearsAllowed: false,
+        notes:
+          "Shortlisted students for Round 3 should report to Seminar Hall B with their laptops.",
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+            { departmentId: deptByCode["AIDS"].id },
+            { departmentId: deptByCode["ECE"].id },
+          ],
+        },
+        rounds: {
+          create: [
+            {
+              roundNumber: 1,
+              type: RoundType.APTITUDE,
+              status: RoundStatus.COMPLETED,
+              roundDate: twoDaysAgo,
+              shortlistedCount: 84,
+              description: "Aptitude + CS fundamentals MCQ screening",
+            },
+            {
+              roundNumber: 2,
+              type: RoundType.CODING,
+              status: RoundStatus.COMPLETED,
+              roundDate: yesterday,
+              shortlistedCount: 28,
+              description: "2 DSA problems + 1 SQL query challenge",
+            },
+            {
+              roundNumber: 3,
+              type: RoundType.TECHNICAL,
+              status: RoundStatus.IN_PROGRESS,
+              roundDate: now,
+              description: "System design, REST APIs & live coding panel",
+            },
+            {
+              roundNumber: 4,
+              type: RoundType.HR,
+              status: RoundStatus.UPCOMING,
+              roundDate: inTwoDays,
+              description: "Final culture fit & offer discussion",
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  // Additional mock companies, drives, questions, and resources (idempotent)
+  const amazon = await prisma.company.upsert({
+    where: { name: "Amazon" },
+    update: {},
+    create: {
+      name: "Amazon",
+      website: "https://www.amazon.jobs/en/teams/university-tech",
+      description:
+        "Global technology & e-commerce company. Emphasizes Leadership Principles, DSA problem solving, and scalable systems.",
+    },
+  });
+
+  const infosys = await prisma.company.upsert({
+    where: { name: "Infosys Specialist" },
+    update: {},
+    create: {
+      name: "Infosys Specialist",
+      website: "https://www.infosys.com/careers/hackwithinfy.html",
+      description:
+        "Specialist Programmer & Digital Specialist Engineer roles hiring via competitive coding and deep technical rounds.",
+    },
+  });
+
+  const bosch = await prisma.company.upsert({
+    where: { name: "Bosch Global Software" },
+    update: {},
+    create: {
+      name: "Bosch Global Software",
+      website: "https://www.bosch-softwaretechnologies.com/en/career/",
+      description:
+        "Automotive, embedded, and enterprise engineering division hiring across CSE, ECE, EEE, and Mechanical.",
+    },
+  });
+
+  const amazonDrivesCount = await prisma.drive.count({
+    where: { companyId: amazon.id },
+  });
+
+  if (amazonDrivesCount === 0) {
+    const now = new Date();
+    const in8Days = new Date(now.getTime() + 8 * 24 * 60 * 60 * 1000);
+    const in4Days = new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000);
+    const tenMonthsAgo = new Date(now.getTime() - 300 * 24 * 60 * 60 * 1000);
+
+    // Upcoming: Amazon SDE Intern
+    await prisma.drive.create({
+      data: {
+        companyId: amazon.id,
+        roleTitle: "Software Development Engineer Intern",
+        driveDate: in8Days,
+        registrationDeadline: in4Days,
+        status: DriveStatus.UPCOMING,
+        placementType: PlacementType.INTERNSHIP,
+        stipend: "₹1,10,000 / month",
+        internshipDuration: "6 months",
+        minCgpa: 7.5,
+        arrearsAllowed: false,
+        notes:
+          "Online OA covers 2 medium-hard DSA problems + work-style assessment.",
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+            { departmentId: deptByCode["AIDS"].id },
+            { departmentId: deptByCode["ECE"].id },
+          ],
+        },
+        rounds: {
+          create: [
+            {
+              roundNumber: 1,
+              type: RoundType.CODING,
+              status: RoundStatus.UPCOMING,
+              roundDate: in8Days,
+              description: "90-min HackerEarth OA (2 DSA problems + debugging)",
+            },
+            {
+              roundNumber: 2,
+              type: RoundType.TECHNICAL,
+              status: RoundStatus.UPCOMING,
+              description: "Live DSA + CS fundamentals + Leadership Principles",
+            },
+          ],
+        },
+      },
+    });
+
+    // Past: Amazon SDE-1
+    const pastAmazon = await prisma.drive.create({
+      data: {
+        companyId: amazon.id,
+        roleTitle: "Software Development Engineer I",
+        driveDate: tenMonthsAgo,
+        status: DriveStatus.COMPLETED,
+        placementType: PlacementType.FULL_TIME,
+        package: "18.0 LPA",
+        stipend: "₹80,000 / month",
+        internshipDuration: "6 months",
+        studentsPlaced: 5,
+        offerDetails:
+          "18.0 LPA base CTC + relocation bonus. Includes mandatory 6-month pre-joining internship at ₹80,000/month in Bengaluru or Chennai.",
+        minCgpa: 7.0,
+        arrearsAllowed: false,
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+            { departmentId: deptByCode["AIDS"].id },
+          ],
+        },
+      },
+    });
+
+    const amzR1 = await prisma.round.create({
+      data: {
+        driveId: pastAmazon.id,
+        roundNumber: 1,
+        type: RoundType.CODING,
+        status: RoundStatus.COMPLETED,
+        shortlistedCount: 32,
+        description: "Online Coding Assessment (Trees, Sliding Window, Graphs)",
+      },
+    });
+    const amzR2 = await prisma.round.create({
+      data: {
+        driveId: pastAmazon.id,
+        roundNumber: 2,
+        type: RoundType.TECHNICAL,
+        status: RoundStatus.COMPLETED,
+        shortlistedCount: 11,
+        description: "Technical Interview 1 (2 live DSA problems)",
+      },
+    });
+    const amzR3 = await prisma.round.create({
+      data: {
+        driveId: pastAmazon.id,
+        roundNumber: 3,
+        type: RoundType.HR,
+        status: RoundStatus.COMPLETED,
+        shortlistedCount: 5,
+        description: "Bar Raiser + Leadership Principles + System Design basics",
+      },
+    });
+
+    await prisma.question.createMany({
+      data: [
+        {
+          roundId: amzR1.id,
+          text: "Given k sorted linked lists of warehouse inventory IDs, merge them into one sorted list in O(N log k) time.",
+          topicTags: ["DSA", "Heap", "Linked List"],
+          difficulty: Difficulty.MEDIUM,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+        {
+          roundId: amzR2.id,
+          text: "Find the minimum time required to rot all oranges in a grid using multi-source BFS, handling unreachable cells.",
+          topicTags: ["DSA", "Graphs", "BFS"],
+          difficulty: Difficulty.MEDIUM,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+        {
+          roundId: amzR3.id,
+          text: "Design an LRU Cache supporting O(1) get and put operations, and explain how you would make it thread-safe.",
+          topicTags: ["LLD", "DSA", "Concurrency"],
+          difficulty: Difficulty.HARD,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+        {
+          roundId: amzR2.id,
+          text: "Tell me about a time you disagreed with a teammate on an engineering decision and how you resolved it.",
+          topicTags: ["Behavioral", "Leadership Principles"],
+          difficulty: Difficulty.EASY,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.PENDING,
+        },
+      ],
+    });
+  }
+
+  const infosysDrivesCount = await prisma.drive.count({
+    where: { companyId: infosys.id },
+  });
+
+  if (infosysDrivesCount === 0) {
+    const now = new Date();
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const in3Days = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+    // Ongoing Drive 2: Infosys Specialist Programmer
+    await prisma.drive.create({
+      data: {
+        companyId: infosys.id,
+        roleTitle: "Specialist Programmer (SP)",
+        driveDate: yesterday,
+        status: DriveStatus.ONGOING,
+        placementType: PlacementType.FULL_TIME,
+        package: "9.5 LPA",
+        minCgpa: 6.5,
+        arrearsAllowed: false,
+        notes: "Technical interviews running in Placement Block Lab 2.",
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+            { departmentId: deptByCode["AIDS"].id },
+            { departmentId: deptByCode["ECE"].id },
+            { departmentId: deptByCode["EEE"].id },
+          ],
+        },
+        rounds: {
+          create: [
+            {
+              roundNumber: 1,
+              type: RoundType.CODING,
+              status: RoundStatus.COMPLETED,
+              roundDate: yesterday,
+              shortlistedCount: 45,
+              description: "3 competitive coding problems (Greedy, DP, Graphs)",
+            },
+            {
+              roundNumber: 2,
+              type: RoundType.TECHNICAL,
+              status: RoundStatus.IN_PROGRESS,
+              roundDate: now,
+              description: "Project architecture + DBMS + OOP live coding",
+            },
+            {
+              roundNumber: 3,
+              type: RoundType.HR,
+              status: RoundStatus.UPCOMING,
+              roundDate: in3Days,
+              description: "Final HR & location preference discussion",
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  const boschDrivesCount = await prisma.drive.count({
+    where: { companyId: bosch.id },
+  });
+
+  if (boschDrivesCount === 0) {
+    const now = new Date();
+    const in12Days = new Date(now.getTime() + 12 * 24 * 60 * 60 * 1000);
+    const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const nineMonthsAgo = new Date(now.getTime() - 270 * 24 * 60 * 60 * 1000);
+
+    // Upcoming: Bosch
+    await prisma.drive.create({
+      data: {
+        companyId: bosch.id,
+        roleTitle: "Embedded Systems Trainee",
+        driveDate: in12Days,
+        registrationDeadline: in7Days,
+        status: DriveStatus.UPCOMING,
+        placementType: PlacementType.FULL_TIME,
+        package: "7.5 LPA",
+        minCgpa: 6.5,
+        arrearsAllowed: true,
+        notes: "Covers C, microcontrollers, CAN protocol, and core engineering.",
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["ECE"].id },
+            { departmentId: deptByCode["EEE"].id },
+            { departmentId: deptByCode["MECH"].id },
+            { departmentId: deptByCode["CSE"].id },
+          ],
+        },
+        rounds: {
+          create: [
+            {
+              roundNumber: 1,
+              type: RoundType.APTITUDE,
+              status: RoundStatus.UPCOMING,
+              roundDate: in12Days,
+              description: "Core ECE/EEE + Embedded C MCQ test",
+            },
+            {
+              roundNumber: 2,
+              type: RoundType.GD,
+              status: RoundStatus.UPCOMING,
+              description: "Group discussion on EV & mobility trends",
+            },
+            {
+              roundNumber: 3,
+              type: RoundType.TECHNICAL,
+              status: RoundStatus.UPCOMING,
+              description: "Embedded C, RTOS, and hardware interfacing",
+            },
+          ],
+        },
+      },
+    });
+
+    // Past: Bosch
+    const pastBosch = await prisma.drive.create({
+      data: {
+        companyId: bosch.id,
+        roleTitle: "Associate Embedded Engineer",
+        driveDate: nineMonthsAgo,
+        status: DriveStatus.COMPLETED,
+        placementType: PlacementType.FULL_TIME,
+        package: "6.8 LPA",
+        studentsPlaced: 19,
+        offerDetails:
+          "6.8 LPA CTC, 1-year training & service bond, postings in Coimbatore and Bengaluru.",
+        minCgpa: 6.0,
+        arrearsAllowed: true,
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["ECE"].id },
+            { departmentId: deptByCode["EEE"].id },
+            { departmentId: deptByCode["MECH"].id },
+          ],
+        },
+      },
+    });
+
+    const boschR1 = await prisma.round.create({
+      data: {
+        driveId: pastBosch.id,
+        roundNumber: 1,
+        type: RoundType.APTITUDE,
+        status: RoundStatus.COMPLETED,
+        shortlistedCount: 62,
+        description: "Aptitude + Digital Electronics & Embedded C",
+      },
+    });
+    const boschR2 = await prisma.round.create({
+      data: {
+        driveId: pastBosch.id,
+        roundNumber: 2,
+        type: RoundType.TECHNICAL,
+        status: RoundStatus.COMPLETED,
+        shortlistedCount: 24,
+        description: "Embedded C pointers, interrupts, and mini-project review",
+      },
+    });
+    await prisma.round.create({
+      data: {
+        driveId: pastBosch.id,
+        roundNumber: 3,
+        type: RoundType.HR,
+        status: RoundStatus.COMPLETED,
+        shortlistedCount: 19,
+        description: "HR & relocation discussion",
+      },
+    });
+
+    await prisma.question.createMany({
+      data: [
+        {
+          roundId: boschR1.id,
+          text: "Explain the difference between volatile and const keywords in Embedded C with a memory-mapped register example.",
+          topicTags: ["Embedded C", "C"],
+          difficulty: Difficulty.MEDIUM,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+        {
+          roundId: boschR2.id,
+          text: "Compare SPI, I2C, and UART protocols in terms of speed, wiring, and multi-slave addressing.",
+          topicTags: ["Embedded Systems", "Protocols"],
+          difficulty: Difficulty.EASY,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+      ],
+    });
+  }
+
+  // Additional study resources (check by title)
+  const extraResources = [
+    {
+      companyId: amazon.id,
+      title: "Amazon Leadership Principles Prep Guide",
+      type: ResourceType.NOTE,
+      content:
+        "Prepare 2 STAR-format stories each for Ownership, Dive Deep, Bias for Action, and Deliver Results. Be ready for follow-up metrics on scale, latency, and trade-offs.",
+      topicTags: ["Behavioral", "Leadership Principles"],
+    },
+    {
+      companyId: amazon.id,
+      title: "Striver SDE Sheet (Graphs, DP & Trees)",
+      type: ResourceType.LINK,
+      url: "https://takeuforward.org/interviews/strivers-sde-sheet-top-coding-interview-problems/",
+      topicTags: ["DSA", "Graphs", "DP"],
+    },
+    {
+      companyId: chargebee.id,
+      title: "REST API Idempotency & Webhook Design Notes",
+      type: ResourceType.NOTE,
+      content:
+        "Review idempotency keys for payment retries, database unique constraints vs transactional outbox, and pagination cursor patterns.",
+      topicTags: ["System Design", "Backend", "SQL"],
+    },
+    {
+      companyId: bosch.id,
+      title: "Embedded C & Microcontrollers Revision Sheet",
+      type: ResourceType.NOTE,
+      content:
+        "Revise bitwise manipulation, ISR best practices, volatile registers, CAN bus arbitration, and RTOS task scheduling.",
+      topicTags: ["Embedded C", "Embedded Systems"],
+    },
+  ];
+
+  for (const r of extraResources) {
+    const exists = await prisma.resource.findFirst({
+      where: { companyId: r.companyId, title: r.title },
+    });
+    if (!exists) {
+      await prisma.resource.create({
+        data: {
+          ...r,
+          uploadedById: seedUser.id,
+        },
+      });
+    }
+  }
+
+  // Backfill eligibleBatch on seeded drives if not already set
+  await prisma.drive.updateMany({
+    where: {
+      eligibleBatch: null,
+      status: { in: [DriveStatus.UPCOMING, DriveStatus.ONGOING] },
+      placementType: PlacementType.INTERNSHIP,
+    },
+    data: { eligibleBatch: "2025 - 2029" },
+  });
+
+  await prisma.drive.updateMany({
+    where: {
+      eligibleBatch: null,
+      status: { in: [DriveStatus.UPCOMING, DriveStatus.ONGOING] },
+    },
+    data: { eligibleBatch: "2024 - 2028" },
+  });
+
+  await prisma.drive.updateMany({
+    where: {
+      eligibleBatch: null,
+      status: DriveStatus.COMPLETED,
+    },
+    data: { eligibleBatch: "2022 - 2026" },
+  });
 
   console.log("Seed completed successfully.");
 }

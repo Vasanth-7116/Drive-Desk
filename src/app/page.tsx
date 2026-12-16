@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import {
+  Activity,
   ArrowRight,
   Bookmark,
   BookOpen,
@@ -12,6 +13,7 @@ import {
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { DriveCard } from "@/components/drive-card";
+import { OngoingDriveCard } from "@/components/ongoing-drive-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,27 +26,53 @@ import {
 
 async function DashboardContent() {
   const user = await getCurrentUser();
+  const isStudent = user?.role === "STUDENT";
+  const studentDeptId = isStudent ? user.departmentId : null;
 
   const [
     upcomingCount,
+    ongoingCount,
     pastCount,
     questionCount,
     resourceCount,
+    ongoingDrives,
     upcomingDrives,
     recentPastDrives,
     bookmarks,
   ] = await Promise.all([
     db.drive.count({ where: { status: "UPCOMING" } }),
+    db.drive.count({ where: { status: "ONGOING" } }),
     db.drive.count({ where: { status: "COMPLETED" } }),
     db.question.count({ where: { status: "APPROVED" } }),
     db.resource.count(),
     db.drive.findMany({
       where: {
-        status: "UPCOMING",
-        ...(user?.departmentId
+        status: "ONGOING",
+        ...(studentDeptId
           ? {
               eligibleDepartments: {
-                some: { departmentId: user.departmentId },
+                some: { departmentId: studentDeptId },
+              },
+            }
+          : {}),
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 4,
+      include: {
+        company: { select: { id: true, name: true } },
+        eligibleDepartments: {
+          include: { department: { select: { id: true, code: true } } },
+        },
+        rounds: { orderBy: { roundNumber: "asc" } },
+      },
+    }),
+    db.drive.findMany({
+      where: {
+        status: "UPCOMING",
+        ...(studentDeptId
+          ? {
+              eligibleDepartments: {
+                some: { departmentId: studentDeptId },
               },
             }
           : {}),
@@ -71,7 +99,7 @@ async function DashboardContent() {
         _count: { select: { rounds: true } },
       },
     }),
-    user
+    user && user.role !== "ADMIN"
       ? db.bookmark.findMany({
           where: { userId: user.id },
           include: {
@@ -110,16 +138,22 @@ async function DashboardContent() {
                 Upcoming Drives
               </Link>
             </Button>
-            <Button asChild variant="outline">
-              <Link href="/submit">
-                <MessageSquarePlus className="mr-1.5 h-4 w-4" />
-                Submit Experience
-              </Link>
-            </Button>
+            {user?.role === "ADMIN" ? (
+              <Button asChild variant="outline">
+                <Link href="/admin">Manage Drives</Link>
+              </Button>
+            ) : (
+              <Button asChild variant="outline">
+                <Link href="/submit">
+                  <MessageSquarePlus className="mr-1.5 h-4 w-4" />
+                  Submit Experience
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
 
-        {user && !user.departmentId && (
+        {isStudent && !user.departmentId && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background/80 px-4 py-3 text-sm">
             <span>
               Complete your department & CGPA in your profile to filter upcoming
@@ -132,7 +166,15 @@ async function DashboardContent() {
         )}
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription className="flex items-center gap-1.5">
+              <Activity className="h-4 w-4 text-amber-600" /> Ongoing Drives
+            </CardDescription>
+            <CardTitle className="text-3xl">{ongoingCount}</CardTitle>
+          </CardHeader>
+        </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-1.5">
@@ -196,16 +238,41 @@ async function DashboardContent() {
         </section>
       )}
 
+      {ongoingDrives.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight">
+                Ongoing Placements
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Live round progress and shortlists currently underway
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/drives/ongoing">
+                View all <ArrowRight className="ml-1 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {ongoingDrives.map((drive) => (
+              <OngoingDriveCard key={drive.id} drive={drive} />
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-xl font-semibold tracking-tight">
-              {user?.department
+              {isStudent && user?.department
                 ? `Upcoming Drives for ${user.department.code}`
                 : "Upcoming Drives"}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {user?.department
+              {isStudent && user?.department
                 ? "Filtered by your department eligibility"
                 : "Latest scheduled campus visits"}
             </p>
@@ -237,6 +304,31 @@ async function DashboardContent() {
           </div>
         )}
       </section>
+
+      {ongoingDrives.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight">
+                Ongoing Placements
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Live round progress and shortlists currently underway
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/drives/ongoing">
+                View all <ArrowRight className="ml-1 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {ongoingDrives.map((drive) => (
+              <OngoingDriveCard key={drive.id} drive={drive} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">

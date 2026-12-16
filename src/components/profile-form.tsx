@@ -71,6 +71,38 @@ export function ProfileForm({
     }
   }
 
+  const isAdmin = user.role === "ADMIN";
+
+  if (isAdmin) {
+    return (
+      <Card className="max-w-xl">
+        <CardHeader>
+          <CardTitle>Placement Cell Profile</CardTitle>
+          <CardDescription>
+            Signed in as Placement Officer / Coordinator. You manage drives,
+            rounds, and final placement results from the Admin panel.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label>Name</Label>
+              <Input value={user.name} disabled className="mt-1.5" />
+            </div>
+            <div>
+              <Label>Role</Label>
+              <Input value={user.role} disabled className="mt-1.5" />
+            </div>
+          </div>
+          <div>
+            <Label>Email</Label>
+            <Input value={user.email} disabled className="mt-1.5" />
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card className="max-w-xl">
       <CardHeader>

@@ -15,7 +15,13 @@ export async function POST(request: Request) {
   const driveDateRaw = typeof body.driveDate === "string" ? body.driveDate : "";
   const regDeadlineRaw =
     typeof body.registrationDeadline === "string" ? body.registrationDeadline : "";
-  const status = body.status === "COMPLETED" ? DriveStatus.COMPLETED : DriveStatus.UPCOMING;
+  if (body.status && body.status !== "UPCOMING") {
+    return NextResponse.json(
+      { error: "New drives must start in the Upcoming stage (Upcoming → Ongoing → Past)." },
+      { status: 400 }
+    );
+  }
+  const status = DriveStatus.UPCOMING;
   const placementType = ["INTERNSHIP", "FULL_TIME", "INTERN_PPO"].includes(
     body.placementType
   )
@@ -25,6 +31,8 @@ export async function POST(request: Request) {
   const stipend = typeof body.stipend === "string" ? body.stipend.trim() : "";
   const internshipDuration =
     typeof body.internshipDuration === "string" ? body.internshipDuration.trim() : "";
+  const eligibleBatch =
+    typeof body.eligibleBatch === "string" ? body.eligibleBatch.trim() : "";
   const studentsPlaced =
     body.studentsPlaced !== undefined &&
     body.studentsPlaced !== null &&
@@ -64,6 +72,7 @@ export async function POST(request: Request) {
       package: pkg || null,
       stipend: stipend || null,
       internshipDuration: internshipDuration || null,
+      eligibleBatch: eligibleBatch || null,
       studentsPlaced:
         studentsPlaced !== null && !Number.isNaN(studentsPlaced)
           ? studentsPlaced

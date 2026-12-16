@@ -8,11 +8,14 @@ async function AdminContent() {
 
   const [drives, companies, departments, users] = await Promise.all([
     db.drive.findMany({
-      orderBy: { driveDate: "desc" },
+      orderBy: [{ status: "asc" }, { driveDate: "desc" }],
       include: {
         company: { select: { name: true } },
         eligibleDepartments: {
           include: { department: { select: { id: true, code: true } } },
+        },
+        rounds: {
+          orderBy: { roundNumber: "asc" },
         },
       },
     }),
@@ -44,11 +47,22 @@ async function AdminContent() {
         stipend: d.stipend,
         internshipDuration: d.internshipDuration,
         studentsPlaced: d.studentsPlaced,
+        offerDetails: d.offerDetails,
+        eligibleBatch: d.eligibleBatch,
         minCgpa: d.minCgpa,
         arrearsAllowed: d.arrearsAllowed,
         notes: d.notes,
         departmentIds: d.eligibleDepartments.map((ed) => ed.department.id),
         departmentCodes: d.eligibleDepartments.map((ed) => ed.department.code),
+        rounds: d.rounds.map((r) => ({
+          id: r.id,
+          roundNumber: r.roundNumber,
+          type: r.type,
+          status: r.status,
+          roundDate: r.roundDate ? r.roundDate.toISOString() : null,
+          shortlistedCount: r.shortlistedCount,
+          description: r.description,
+        })),
       }))}
       companies={companies.map((c) => ({
         id: c.id,
@@ -77,7 +91,8 @@ export default function AdminPage() {
           Placement Cell Admin
         </h1>
         <p className="text-sm text-muted-foreground">
-          Create and manage drives, companies, departments, and user roles.
+          Manage upcoming drives, live ongoing rounds, final placement results,
+          companies, departments, and user roles.
         </p>
       </div>
       <Suspense

@@ -151,16 +151,27 @@ async function CompanyDetailContent({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <BookmarkButton
-            companyId={company.id}
-            initialBookmarked={isBookmarked}
-            isSignedIn={Boolean(user)}
-          />
-          <Button asChild size="sm" variant="outline">
-            <Link href="/submit">Submit Experience</Link>
-          </Button>
-        </div>
+        {user?.role !== "ADMIN" && (
+          <div className="flex flex-wrap gap-2">
+            <BookmarkButton
+              companyId={company.id}
+              initialBookmarked={isBookmarked}
+              isSignedIn={Boolean(user)}
+            />
+            {(() => {
+              const latestCompleted = company.drives.find(
+                (d) => d.status === "COMPLETED"
+              );
+              return latestCompleted ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/submit?driveId=${latestCompleted.id}`}>
+                    Submit Experience
+                  </Link>
+                </Button>
+              ) : null;
+            })()}
+          </div>
+        )}
       </div>
 
       <section className="grid gap-4 md:grid-cols-2">

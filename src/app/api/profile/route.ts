@@ -8,6 +8,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (user.role === "ADMIN") {
+    return NextResponse.json(
+      { error: "Admin accounts do not use student academic profile fields." },
+      { status: 403 }
+    );
+  }
+
   const body = await request.json();
   const departmentId =
     typeof body.departmentId === "string" && body.departmentId.length > 0

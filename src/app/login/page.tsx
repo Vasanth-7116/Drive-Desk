@@ -19,7 +19,17 @@ async function LoginContent({
     .map((d) => d.trim())
     .filter(Boolean);
 
-  return <LoginCard allowedDomains={allowedDomains} error={error} />;
+  const showDemoLogin =
+    process.env.NODE_ENV !== "production" ||
+    process.env.ENABLE_DEMO_LOGIN === "true";
+
+  return (
+    <LoginCard
+      allowedDomains={allowedDomains}
+      error={error}
+      showDemoLogin={showDemoLogin}
+    />
+  );
 }
 
 export default function LoginPage({

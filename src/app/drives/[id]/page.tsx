@@ -3,18 +3,23 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
+  Award,
   Building2,
   Calendar,
   CheckCircle2,
+  CircleDot,
   Clock,
   MessageSquarePlus,
   Users,
 } from "lucide-react";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
 import {
   DIFFICULTY_LABELS,
   formatDate,
+  formatDateTime,
   PLACEMENT_TYPE_LABELS,
+  ROUND_STATUS_LABELS,
   ROUND_TYPE_LABELS,
 } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +38,9 @@ async function DriveDetailContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const user = await getCurrentUser();
+  const canSeeSubmitter =
+    user?.role === "MODERATOR" || user?.role === "ADMIN";
 
   const drive = await db.drive.findUnique({
     where: { id },
@@ -49,7 +57,9 @@ async function DriveDetailContent({
             where: { status: "APPROVED" },
             orderBy: { createdAt: "desc" },
             include: {
-              submittedBy: { select: { name: true } },
+              submittedBy: canSeeSubmitter
+                ? { select: { name: true } }
+                : false,
             },
           },
         },
@@ -61,15 +71,36 @@ async function DriveDetailContent({
     notFound();
   }
 
+  const backHref =
+    drive.status === "UPCOMING"
+      ? "/drives/upcoming"
+      : drive.status === "ONGOING"
+      ? "/drives/ongoing"
+      : "/drives/past";
+
+  const backLabel =
+    drive.status === "UPCOMING"
+      ? "Back to Upcoming Drives"
+      : drive.status === "ONGOING"
+      ? "Back to Ongoing Placements"
+      : "Back to Past Drives";
+
+  const totalRounds = drive.rounds.length;
+  const completedRounds = drive.rounds.filter(
+    (r) => r.status === "COMPLETED"
+  ).length;
+  const progressPct =
+    totalRounds > 0 ? Math.round((completedRounds / totalRounds) * 100) : 0;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href={drive.status === "UPCOMING" ? "/drives/upcoming" : "/drives/past"}
+          href={backHref}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to {drive.status === "UPCOMING" ? "Upcoming" : "Past"} Drives
+          {backLabel}
         </Link>
 
         <div className="flex flex-wrap gap-2">
@@ -79,12 +110,14 @@ async function DriveDetailContent({
               Company Page
             </Link>
           </Button>
-          <Button asChild size="sm">
-            <Link href={`/submit?driveId=${drive.id}`}>
-              <MessageSquarePlus className="mr-1.5 h-4 w-4" />
-              Submit Questions
-            </Link>
-          </Button>
+          {drive.status === "COMPLETED" && user?.role !== "ADMIN" && (
+            <Button asChild size="sm">
+              <Link href={`/submit?driveId=${drive.id}`}>
+                <MessageSquarePlus className="mr-1.5 h-4 w-4" />
+                Submit Questions
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -106,9 +139,26 @@ async function DriveDetailContent({
                 {drive.company.description ?? "Campus recruitment drive"}
               </CardDescription>
             </div>
-            <div className="flex gap-2">
-              <Badge variant={drive.status === "UPCOMING" ? "default" : "secondary"}>
-                {drive.status === "UPCOMING" ? "Upcoming" : "Completed"}
+            <div className="flex flex-wrap gap-2">
+              <Badge
+                variant={
+                  drive.status === "UPCOMING"
+                    ? "default"
+                    : drive.status === "ONGOING"
+                    ? "outline"
+                    : "secondary"
+                }
+                className={
+                  drive.status === "ONGOING"
+                    ? "border-amber-600 bg-amber-600 text-white"
+                    : ""
+                }
+              >
+                {drive.status === "UPCOMING"
+                  ? "Upcoming"
+                  : drive.status === "ONGOING"
+                  ? "Ongoing"
+                  : "Completed"}
               </Badge>
               <Badge variant="outline">
                 {PLACEMENT_TYPE_LABELS[drive.placementType] ?? drive.placementType}
@@ -118,6 +168,27 @@ async function DriveDetailContent({
         </CardHeader>
 
         <CardContent className="space-y-5">
+          {drive.status === "ONGOING" && (
+            <div className="rounded-xl border bg-muted/40 p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-foreground">
+                  {totalRounds > 0
+                    ? `Round ${completedRounds} of ${totalRounds} completed`
+                    : "Drive in progress — rounds will appear here"}
+                </span>
+                <span className="text-muted-foreground">
+                  Last updated {formatDateTime(drive.updatedAt)}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border p-3">
               <p className="text-xs text-muted-foreground flex items-center gap-1">
@@ -163,6 +234,13 @@ async function DriveDetailContent({
               </div>
             )}
 
+            {drive.eligibleBatch && (
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">Eligible Batch</p>
+                <p className="mt-1 font-semibold">{drive.eligibleBatch}</p>
+              </div>
+            )}
+
             <div className="rounded-lg border p-3">
               <p className="text-xs text-muted-foreground flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5" /> Eligibility
@@ -173,6 +251,17 @@ async function DriveDetailContent({
               </p>
             </div>
           </div>
+
+          {drive.status === "COMPLETED" && drive.offerDetails && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4 text-sm space-y-1">
+              <p className="font-medium flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                <Award className="h-4 w-4" /> Final Offer Details
+              </p>
+              <p className="text-muted-foreground whitespace-pre-line">
+                {drive.offerDetails}
+              </p>
+            </div>
+          )}
 
           <div className="space-y-2">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -199,20 +288,38 @@ async function DriveDetailContent({
       </Card>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-xl font-semibold tracking-tight">
-              Selection Rounds & Questions
+              {drive.status === "UPCOMING"
+                ? "Expected Selection Rounds"
+                : drive.status === "ONGOING"
+                ? "Live Round Timeline"
+                : "Selection Rounds & Questions"}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Approved interview questions contributed by students who attended
+              {drive.status === "UPCOMING"
+                ? "Planned round structure for this upcoming drive. Check the company page for past drive questions."
+                : drive.status === "ONGOING"
+                ? "Completed, in-progress, and upcoming rounds updated by the placement cell."
+                : "Approved interview questions contributed by students who attended"}
             </p>
           </div>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/submit?driveId=${drive.id}`}>
-              Add your experience
-            </Link>
-          </Button>
+          {drive.status === "COMPLETED" ? (
+            user?.role !== "ADMIN" ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/submit?driveId=${drive.id}`}>
+                  Add your experience
+                </Link>
+              </Button>
+            ) : null
+          ) : (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/companies/${drive.company.id}`}>
+                Practice past questions
+              </Link>
+            </Button>
+          )}
         </div>
 
         {drive.rounds.length === 0 ? (
@@ -223,63 +330,116 @@ async function DriveDetailContent({
           </Card>
         ) : (
           <div className="space-y-4">
-            {drive.rounds.map((round) => (
-              <Card key={round.id}>
-                <CardHeader className="pb-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle className="text-base">
-                      Round {round.roundNumber}:{" "}
-                      {ROUND_TYPE_LABELS[round.type] ?? round.type}
-                    </CardTitle>
-                    <Badge variant="outline">
-                      {round.questions.length} approved{" "}
-                      {round.questions.length === 1 ? "question" : "questions"}
-                    </Badge>
-                  </div>
-                  {round.description && (
-                    <CardDescription>{round.description}</CardDescription>
-                  )}
-                </CardHeader>
+            {drive.rounds.map((round) => {
+              const isCompletedRound = round.status === "COMPLETED";
+              const isInProgressRound = round.status === "IN_PROGRESS";
 
-                <CardContent>
-                  {round.questions.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      No approved questions yet for this round.
-                    </p>
-                  ) : (
-                    <ul className="space-y-3">
-                      {round.questions.map((q) => (
-                        <li
-                          key={q.id}
-                          className="rounded-lg border bg-background p-3.5 space-y-2"
+              return (
+                <Card key={round.id}>
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {isCompletedRound ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        ) : isInProgressRound ? (
+                          <CircleDot className="h-4 w-4 text-amber-600 shrink-0" />
+                        ) : (
+                          <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
+                        )}
+                        <CardTitle className="text-base">
+                          Round {round.roundNumber}:{" "}
+                          {ROUND_TYPE_LABELS[round.type] ?? round.type}
+                        </CardTitle>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant={
+                            isInProgressRound
+                              ? "default"
+                              : isCompletedRound
+                              ? "secondary"
+                              : "outline"
+                          }
                         >
-                          <p className="text-sm leading-relaxed whitespace-pre-line">
-                            {q.text}
-                          </p>
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                            <div className="flex flex-wrap gap-1.5">
-                              <Badge variant="secondary" className="text-[11px]">
-                                {DIFFICULTY_LABELS[q.difficulty] ?? q.difficulty}
-                              </Badge>
-                              {q.topicTags.map((tag) => (
+                          {ROUND_STATUS_LABELS[round.status] ?? round.status}
+                        </Badge>
+
+                        {round.roundDate && (
+                          <Badge variant="outline">
+                            {formatDate(round.roundDate)}
+                          </Badge>
+                        )}
+
+                        {round.shortlistedCount !== null && (
+                          <Badge variant="secondary">
+                            {round.shortlistedCount} shortlisted
+                          </Badge>
+                        )}
+
+                        {drive.status === "COMPLETED" && (
+                          <Badge variant="outline">
+                            {round.questions.length} approved{" "}
+                            {round.questions.length === 1
+                              ? "question"
+                              : "questions"}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    {round.description && (
+                      <CardDescription>{round.description}</CardDescription>
+                    )}
+                  </CardHeader>
+
+                  <CardContent>
+                    {round.questions.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        {drive.status === "COMPLETED"
+                          ? "No approved questions yet for this round."
+                          : "Questions can be submitted once this drive is completed."}
+                      </p>
+                    ) : (
+                      <ul className="space-y-3">
+                        {round.questions.map((q) => (
+                          <li
+                            key={q.id}
+                            className="rounded-lg border bg-background p-3.5 space-y-2"
+                          >
+                            <p className="text-sm leading-relaxed whitespace-pre-line">
+                              {q.text}
+                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                              <div className="flex flex-wrap gap-1.5">
                                 <Badge
-                                  key={tag}
-                                  variant="outline"
+                                  variant="secondary"
                                   className="text-[11px]"
                                 >
-                                  {tag}
+                                  {DIFFICULTY_LABELS[q.difficulty] ??
+                                    q.difficulty}
                                 </Badge>
-                              ))}
+                                {q.topicTags.map((tag) => (
+                                  <Badge
+                                    key={tag}
+                                    variant="outline"
+                                    className="text-[11px]"
+                                  >
+                                    {tag}
+                                  </Badge>
+                                ))}
+                              </div>
+                              {canSeeSubmitter && q.submittedBy && (
+                                <span>Shared by {q.submittedBy.name}</span>
+                              )}
                             </div>
-                            <span>Shared by {q.submittedBy.name}</span>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>

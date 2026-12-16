@@ -8,6 +8,18 @@ export function formatDate(date: Date | string | null | undefined): string {
   }).format(d);
 }
 
+export function formatDateTime(date: Date | string | null | undefined): string {
+  if (!date) return "—";
+  const d = typeof date === "string" ? new Date(date) : date;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(d);
+}
+
 export function formatDateTimeInput(date: Date | string | null | undefined): string {
   if (!date) return "";
   const d = typeof date === "string" ? new Date(date) : date;
@@ -18,6 +30,18 @@ export const PLACEMENT_TYPE_LABELS: Record<string, string> = {
   INTERNSHIP: "Internship",
   FULL_TIME: "Full-Time",
   INTERN_PPO: "Internship + PPO",
+};
+
+export const DRIVE_STATUS_LABELS: Record<string, string> = {
+  UPCOMING: "Upcoming",
+  ONGOING: "Ongoing",
+  COMPLETED: "Past / Completed",
+};
+
+export const ROUND_STATUS_LABELS: Record<string, string> = {
+  UPCOMING: "Upcoming",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
 };
 
 export const ROUND_TYPE_LABELS: Record<string, string> = {

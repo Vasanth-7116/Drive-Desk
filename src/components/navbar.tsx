@@ -19,6 +19,12 @@ async function NavLinksAndUser() {
           Upcoming
         </Link>
         <Link
+          href="/drives/ongoing"
+          className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
+        >
+          Ongoing
+        </Link>
+        <Link
           href="/drives/past"
           className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
         >
@@ -30,12 +36,14 @@ async function NavLinksAndUser() {
         >
           Resources
         </Link>
-        <Link
-          href="/submit"
-          className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
-        >
-          Submit
-        </Link>
+        {!isAdmin && (
+          <Link
+            href="/submit"
+            className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
+          >
+            Submit
+          </Link>
+        )}
         {isMod && (
           <Link
             href="/moderate"

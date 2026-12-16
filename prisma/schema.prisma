@@ -16,6 +16,13 @@ enum Role {
 
 enum DriveStatus {
   UPCOMING
+  ONGOING
+  COMPLETED
+}
+
+enum RoundStatus {
+  UPCOMING
+  IN_PROGRESS
   COMPLETED
 }
 
@@ -155,6 +162,8 @@ model Drive {
   stipend              String?
   internshipDuration   String?
   studentsPlaced       Int?
+  offerDetails         String?
+  eligibleBatch        String?
   minCgpa              Float             @default(0)
   arrearsAllowed       Boolean           @default(false)
   notes                String?
@@ -174,13 +183,17 @@ model DriveDepartment {
 }
 
 model Round {
-  id          String     @id @default(cuid())
-  driveId     String
-  drive       Drive      @relation(fields: [driveId], references: [id], onDelete: Cascade)
-  roundNumber Int
-  type        RoundType
-  description String?
-  questions   Question[]
+  id               String      @id @default(cuid())
+  driveId          String
+  drive            Drive       @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  roundNumber      Int
+  type             RoundType
+  status           RoundStatus @default(UPCOMING)
+  roundDate        DateTime?
+  shortlistedCount Int?
+  description      String?
+  updatedAt        DateTime    @default(now()) @updatedAt
+  questions        Question[]
 
   @@unique([driveId, roundNumber])
 }

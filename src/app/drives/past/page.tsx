@@ -60,6 +60,7 @@ async function PastDrivesContent({
         ? {
             OR: [
               { roleTitle: { contains: q, mode: "insensitive" } },
+              { eligibleBatch: { contains: q, mode: "insensitive" } },
               { company: { name: { contains: q, mode: "insensitive" } } },
             ],
           }

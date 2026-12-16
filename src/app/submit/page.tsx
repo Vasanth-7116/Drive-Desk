@@ -1,9 +1,11 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { formatDate, ROUND_TYPE_LABELS } from "@/lib/format";
 import { SubmitExperienceForm } from "@/components/submit-experience-form";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -18,10 +20,34 @@ async function SubmitContent({
   searchParams: Promise<{ driveId?: string }>;
 }) {
   const user = await requireUser();
+  if (user.role === "ADMIN") {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Placement Officer Account</CardTitle>
+          <CardDescription>
+            Experience submission is for students who attended past drives. As
+            an Admin, manage drives and rounds from the Admin panel or review
+            student submissions in Moderate.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button asChild size="sm">
+            <Link href="/admin">Go to Admin Panel</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/moderate">Moderation Queue</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const { driveId } = await searchParams;
 
   const [drives, mySubmissions] = await Promise.all([
     db.drive.findMany({
+      where: { status: "COMPLETED" },
       orderBy: { driveDate: "desc" },
       include: {
         company: { select: { name: true } },
@@ -52,19 +78,30 @@ async function SubmitContent({
     rounds: d.rounds,
   }));
 
+  const isInvalidOrUpcomingDriveId =
+    Boolean(driveId) && !driveOptions.some((d) => d.id === driveId);
+  const validDefaultDriveId = isInvalidOrUpcomingDriveId
+    ? driveOptions[0]?.id
+    : driveId;
+
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <div className="lg:col-span-2">
+      <div className="lg:col-span-2 space-y-4">
+        {isInvalidOrUpcomingDriveId && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
+            Questions can only be submitted for past (completed) drives, not upcoming drives. Please select a completed drive below.
+          </div>
+        )}
         {driveOptions.length === 0 ? (
           <Card>
             <CardContent className="py-10 text-center text-sm text-muted-foreground">
-              No drives exist yet. Ask an admin to add a drive first.
+              No completed (past) drives exist yet. Questions can only be submitted after a drive is marked completed.
             </CardContent>
           </Card>
         ) : (
           <SubmitExperienceForm
             drives={driveOptions}
-            defaultDriveId={driveId}
+            defaultDriveId={validDefaultDriveId}
           />
         )}
       </div>
@@ -129,7 +166,7 @@ export default function SubmitPage({
           Submit Placement Experience
         </h1>
         <p className="text-sm text-muted-foreground">
-          Share round-by-round questions from drives you attended.
+          Share round-by-round questions from past (completed) drives you attended.
         </p>
       </div>
       <Suspense

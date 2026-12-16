@@ -21,6 +21,8 @@ export interface DriveCardData {
   stipend: string | null;
   internshipDuration: string | null;
   studentsPlaced: number | null;
+  offerDetails?: string | null;
+  eligibleBatch?: string | null;
   minCgpa: number;
   arrearsAllowed: boolean;
   company: {
@@ -59,7 +61,15 @@ export function DriveCard({ drive }: { drive: DriveCardData }) {
               </Link>
             </CardTitle>
           </div>
-          <Badge variant={isUpcoming ? "default" : "secondary"}>
+          <Badge
+            variant={
+              isUpcoming
+                ? "default"
+                : drive.status === "ONGOING"
+                ? "outline"
+                : "secondary"
+            }
+          >
             {PLACEMENT_TYPE_LABELS[drive.placementType] ?? drive.placementType}
           </Badge>
         </div>
@@ -102,6 +112,12 @@ export function DriveCard({ drive }: { drive: DriveCardData }) {
               {drive.internshipDuration}
             </span>
           )}
+          {drive.eligibleBatch && (
+            <span>
+              <strong className="font-medium">Batch:</strong>{" "}
+              {drive.eligibleBatch}
+            </span>
+          )}
           <span>
             <strong className="font-medium">Min CGPA:</strong>{" "}
             {drive.minCgpa.toFixed(1)}
@@ -111,6 +127,13 @@ export function DriveCard({ drive }: { drive: DriveCardData }) {
             {drive.arrearsAllowed ? "Arrears allowed" : "No standing arrears"}
           </span>
         </div>
+
+        {drive.offerDetails && drive.status === "COMPLETED" && (
+          <p className="text-xs text-muted-foreground line-clamp-2">
+            <strong className="font-medium text-foreground">Offer summary:</strong>{" "}
+            {drive.offerDetails}
+          </p>
+        )}
 
         {drive.eligibleDepartments.length > 0 && (
           <div className="flex flex-wrap gap-1">

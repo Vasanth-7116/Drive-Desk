@@ -60,6 +60,7 @@ async function UpcomingDrivesContent({
         ? {
             OR: [
               { roleTitle: { contains: q, mode: "insensitive" } },
+              { eligibleBatch: { contains: q, mode: "insensitive" } },
               { company: { name: { contains: q, mode: "insensitive" } } },
             ],
           }
@@ -108,7 +109,7 @@ async function UpcomingDrivesContent({
           },
         ]}
         checkbox={
-          user
+          user && user.role === "STUDENT"
             ? {
                 name: "eligibleOnly",
                 checked: eligibleOnly,

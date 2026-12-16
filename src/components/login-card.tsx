@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { GraduationCap } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { GraduationCap, ShieldCheck, UserCheck } from "lucide-react";
 import { signIn } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import {
   Card,
   CardContent,
@@ -15,21 +17,54 @@ import {
 export function LoginCard({
   allowedDomains,
   error,
+  showDemoLogin,
 }: {
   allowedDomains: string[];
   error?: string;
+  showDemoLogin: boolean;
 }) {
-  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const [loading, setLoading] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   async function handleGoogleSignIn() {
-    setLoading(true);
+    setLoading("google");
+    setAuthError(null);
     try {
       await signIn.social({
         provider: "google",
         callbackURL: "/",
       });
     } finally {
-      setLoading(false);
+      setLoading(null);
+    }
+  }
+
+  async function handleDemoSignIn(
+    roleKey: "student" | "moderator",
+    email: string,
+    password: string
+  ) {
+    setLoading(roleKey);
+    setAuthError(null);
+    try {
+      const result = await signIn.email({
+        email,
+        password,
+      });
+      if (result.error) {
+        setAuthError(
+          result.error.message ??
+            "Demo login failed. Make sure seed script has been run."
+        );
+        return;
+      }
+      router.push("/");
+      router.refresh();
+    } catch {
+      setAuthError("Unable to sign in with demo account.");
+    } finally {
+      setLoading(null);
     }
   }
 
@@ -46,21 +81,24 @@ export function LoginCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {error && (
+        {(error || authError) && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error === "FORBIDDEN"
-              ? "Please use an approved college email address to sign in."
-              : "Sign in failed. Please try again."}
+            {authError ??
+              (error === "FORBIDDEN"
+                ? "Please use an approved college email address to sign in."
+                : "Sign in failed. Please try again.")}
           </div>
         )}
 
         <Button
           onClick={handleGoogleSignIn}
-          disabled={loading}
+          disabled={loading !== null}
           className="w-full"
           size="lg"
         >
-          {loading ? "Redirecting to Google..." : "Continue with Google"}
+          {loading === "google"
+            ? "Redirecting to Google..."
+            : "Continue with Google"}
         </Button>
 
         {allowedDomains.length > 0 ? (
@@ -75,6 +113,49 @@ export function LoginCard({
             Tip: Set <code>ALLOWED_EMAIL_DOMAINS</code> in <code>.env</code>{" "}
             when ready to restrict sign-in to your college email domain.
           </p>
+        )}
+
+        {showDemoLogin && (
+          <>
+            <Separator />
+            <div className="space-y-2.5">
+              <p className="text-center text-xs font-medium text-muted-foreground">
+                Quick Demo Accounts (for testing roles)
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loading !== null}
+                  onClick={() =>
+                    handleDemoSignIn(
+                      "student",
+                      "student.demo@campus.local",
+                      "DemoStudent@123"
+                    )
+                  }
+                >
+                  <UserCheck className="mr-1.5 h-4 w-4" />
+                  {loading === "student" ? "Signing in..." : "Demo Student"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loading !== null}
+                  onClick={() =>
+                    handleDemoSignIn(
+                      "moderator",
+                      "moderator.demo@campus.local",
+                      "DemoMod@123"
+                    )
+                  }
+                >
+                  <ShieldCheck className="mr-1.5 h-4 w-4" />
+                  {loading === "moderator" ? "Signing in..." : "Demo Moderator"}
+                </Button>
+              </div>
+            </div>
+          </>
         )}
       </CardContent>
     </Card>

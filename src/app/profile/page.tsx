@@ -30,8 +30,7 @@ export default function ProfilePage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">My Profile</h1>
         <p className="text-sm text-muted-foreground">
-          Manage your department, batch, and CGPA for personalized drive
-          matching.
+          Manage your account details and placement preferences.
         </p>
       </div>
       <Suspense fallback={<div className="h-80 max-w-xl animate-pulse rounded-xl bg-muted" />}>

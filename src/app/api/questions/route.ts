@@ -9,6 +9,12 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (user.role === "ADMIN") {
+    return NextResponse.json(
+      { error: "Admin accounts cannot submit student interview questions." },
+      { status: 403 }
+    );
+  }
 
   const body = await request.json();
   const driveId = typeof body.driveId === "string" ? body.driveId : "";
@@ -35,13 +41,20 @@ export async function POST(request: Request) {
 
   const drive = await db.drive.findUnique({
     where: { id: driveId },
-    select: { id: true, companyId: true },
+    select: { id: true, companyId: true, status: true },
   });
   if (!drive) {
     return NextResponse.json({ error: "Drive not found" }, { status: 404 });
   }
+  if (drive.status !== "COMPLETED") {
+    return NextResponse.json(
+      { error: "Questions can only be submitted for past (completed) drives." },
+      { status: 400 }
+    );
+  }
 
   let targetRoundId = roundId;
+  let createdNewRound = false;
 
   if (!targetRoundId) {
     const validRoundTypes = ["APTITUDE", "CODING", "TECHNICAL", "HR", "GD", "OTHER"];
@@ -55,15 +68,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid round type" }, { status: 400 });
     }
 
-    const round = await db.round.upsert({
+    const existingRound = await db.round.findUnique({
       where: {
         driveId_roundNumber: {
           driveId: drive.id,
           roundNumber: newRoundNumber,
         },
       },
-      update: {},
-      create: {
+    });
+    if (existingRound) {
+      return NextResponse.json(
+        {
+          error: `Round ${newRoundNumber} (${existingRound.type}) already exists for this drive. Select it from Existing Rounds or use a new round number.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    const round = await db.round.create({
+      data: {
         driveId: drive.id,
         roundNumber: newRoundNumber,
         type: newRoundType as RoundType,
@@ -71,6 +94,7 @@ export async function POST(request: Request) {
       },
     });
     targetRoundId = round.id;
+    createdNewRound = true;
   }
 
   const topicTags = rawTags
@@ -78,7 +102,7 @@ export async function POST(request: Request) {
     .map((t: string) => t.trim())
     .filter(Boolean);
 
-  const autoApprove = user.role === "ADMIN" || user.role === "MODERATOR";
+  const autoApprove = user.role === "MODERATOR";
 
   const question = await db.question.create({
     data: {
@@ -91,9 +115,9 @@ export async function POST(request: Request) {
     },
   });
 
-  if (autoApprove) {
+  if (autoApprove || createdNewRound) {
     await recomputeCompanyInsights(drive.companyId);
   }
 
-  return NextResponse.json({ question }, { status: 201 });
+  return NextResponse.json({ question, createdNewRound }, { status: 201 });
 }
