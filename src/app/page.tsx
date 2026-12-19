@@ -11,7 +11,7 @@ import {
   MessageSquarePlus,
 } from "lucide-react";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { DriveCard } from "@/components/drive-card";
 import { OngoingDriveCard } from "@/components/ongoing-drive-card";
 import { Button } from "@/components/ui/button";
@@ -25,8 +25,8 @@ import {
 } from "@/components/ui/card";
 
 async function DashboardContent() {
-  const user = await getCurrentUser();
-  const isStudent = user?.role === "STUDENT";
+  const user = await requireUser();
+  const isStudent = user.role === "STUDENT";
   const studentDeptId = isStudent ? user.departmentId : null;
 
   const [
@@ -121,9 +121,7 @@ async function DashboardContent() {
           <div className="space-y-2 max-w-2xl">
             <Badge variant="secondary">Campus Placement Hub</Badge>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              {user
-                ? `Welcome back, ${user.name.split(" ")[0]}`
-                : "One place for every campus drive & prep resource"}
+              Welcome back, {user.name.split(" ")[0]}
             </h1>
             <p className="text-muted-foreground">
               Track upcoming drives by department eligibility, explore past

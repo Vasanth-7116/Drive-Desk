@@ -11,56 +11,60 @@ async function NavLinksAndUser() {
 
   return (
     <div className="flex flex-1 items-center justify-between gap-4">
-      <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto text-sm">
-        <Link
-          href="/drives/upcoming"
-          className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
-        >
-          Upcoming
-        </Link>
-        <Link
-          href="/drives/ongoing"
-          className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
-        >
-          Ongoing
-        </Link>
-        <Link
-          href="/drives/past"
-          className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
-        >
-          Past Drives
-        </Link>
-        <Link
-          href="/resources"
-          className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
-        >
-          Resources
-        </Link>
-        {!isAdmin && (
+      {user ? (
+        <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto text-sm">
           <Link
-            href="/submit"
+            href="/drives/upcoming"
             className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
           >
-            Submit
+            Upcoming
           </Link>
-        )}
-        {isMod && (
           <Link
-            href="/moderate"
+            href="/drives/ongoing"
             className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
           >
-            Moderate
+            Ongoing
           </Link>
-        )}
-        {isAdmin && (
           <Link
-            href="/admin"
+            href="/drives/past"
             className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
           >
-            Admin
+            Past Drives
           </Link>
-        )}
-      </nav>
+          <Link
+            href="/resources"
+            className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
+          >
+            Resources
+          </Link>
+          {!isAdmin && (
+            <Link
+              href="/submit"
+              className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
+            >
+              Submit
+            </Link>
+          )}
+          {isMod && (
+            <Link
+              href="/moderate"
+              className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
+            >
+              Moderate
+            </Link>
+          )}
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
+            >
+              Admin
+            </Link>
+          )}
+        </nav>
+      ) : (
+        <div />
+      )}
 
       <UserMenu
         user={

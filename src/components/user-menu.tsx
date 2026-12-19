@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LogIn, LogOut, User as UserIcon } from "lucide-react";
 import { signOut } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,12 @@ interface UserMenuProps {
 
 export function UserMenu({ user }: UserMenuProps) {
   const router = useRouter();
+  const pathname = usePathname();
 
   if (!user) {
+    if (pathname === "/login") {
+      return null;
+    }
     return (
       <Button asChild size="sm">
         <Link href="/login">
@@ -32,6 +36,7 @@ export function UserMenu({ user }: UserMenuProps) {
 
   async function handleSignOut() {
     await signOut();
+    router.push("/login");
     router.refresh();
   }
 

@@ -1,20 +1,11 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { ResourceType } from "@prisma/client";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { AddResourceForm } from "@/components/add-resource-form";
 import { AutoFilterBar } from "@/components/auto-filter-bar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ResourceCard } from "@/components/resource-card";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface ResourcesSearchParams {
   companyId?: string;
@@ -28,8 +19,11 @@ async function ResourcesContent({
 }: {
   searchParams: Promise<ResourcesSearchParams>;
 }) {
+  const user = await requireUser();
   const params = await searchParams;
-  const user = await getCurrentUser();
+  const canManageMaterials =
+    user.role === "ADMIN" || user.role === "MODERATOR";
+
   const companies = await db.company.findMany({
     orderBy: { name: "asc" },
     select: { id: true, name: true },
@@ -39,7 +33,7 @@ async function ResourcesContent({
   const tag = params.tag?.trim() ?? "";
   const type = params.type ?? "";
   const q = params.q?.trim() ?? "";
-  const validTypes = ["LINK", "NOTE", "PDF"];
+  const validTypes = ["LINK", "NOTE", "PDF", "PPTX"];
 
   const resources = await db.resource.findMany({
     where: {
@@ -51,6 +45,7 @@ async function ResourcesContent({
             OR: [
               { title: { contains: q, mode: "insensitive" } },
               { content: { contains: q, mode: "insensitive" } },
+              { fileName: { contains: q, mode: "insensitive" } },
               { company: { name: { contains: q, mode: "insensitive" } } },
             ],
           }
@@ -70,7 +65,7 @@ async function ResourcesContent({
           {
             name: "q",
             defaultValue: q,
-            placeholder: "Search title, company, or notes...",
+            placeholder: "Search title, filename, or notes...",
           },
           {
             name: "tag",
@@ -90,9 +85,10 @@ async function ResourcesContent({
             defaultValue: type,
             allLabel: "All types",
             options: [
+              { value: "PDF", label: "PDF" },
+              { value: "PPTX", label: "PPTX" },
               { value: "LINK", label: "Link" },
               { value: "NOTE", label: "Note" },
-              { value: "PDF", label: "PDF" },
             ],
           },
         ]}
@@ -107,67 +103,34 @@ async function ResourcesContent({
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {resources.map((res) => (
-            <Card key={res.id}>
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <Link
-                      href={`/companies/${res.company.id}`}
-                      className="text-xs font-medium text-primary hover:underline"
-                    >
-                      {res.company.name}
-                    </Link>
-                    <CardTitle className="text-base mt-0.5">{res.title}</CardTitle>
-                  </div>
-                  <Badge variant="secondary">{res.type}</Badge>
-                </div>
-                <CardDescription>Shared by {res.uploadedBy.name}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                {res.content && (
-                  <p className="text-muted-foreground whitespace-pre-line">
-                    {res.content}
-                  </p>
-                )}
-                {res.url && (
-                  <a
-                    href={res.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                  >
-                    Open Resource <ArrowUpRight className="h-3.5 w-3.5" />
-                  </a>
-                )}
-                {res.topicTags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {res.topicTags.map((t) => (
-                      <Badge key={t} variant="outline" className="text-[11px]">
-                        {t}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <ResourceCard
+              key={res.id}
+              resource={{
+                id: res.id,
+                title: res.title,
+                type: res.type,
+                url: res.url,
+                content: res.content,
+                filePath: res.filePath,
+                fileName: res.fileName,
+                fileSize: res.fileSize,
+                topicTags: res.topicTags,
+                company: res.company,
+                uploadedByName: res.uploadedBy.name,
+              }}
+              isSignedIn={Boolean(user)}
+              canManage={canManageMaterials}
+            />
           ))}
         </div>
       )}
 
-      {user ? (
-        <AddResourceForm companies={companies} defaultCompanyId={companyId} />
-      ) : (
-        <Card>
-          <CardContent className="py-6 flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">
-              Sign in with your college email to share company prep links and
-              notes.
-            </span>
-            <Button asChild size="sm">
-              <Link href="/login">Sign in</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      {canManageMaterials && (
+        <AddResourceForm
+          companies={companies}
+          defaultCompanyId={companyId}
+          canUploadFiles={true}
+        />
       )}
     </div>
   );
@@ -183,8 +146,8 @@ export default function ResourcesPage({
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Study Resources</h1>
         <p className="text-sm text-muted-foreground">
-          Company-specific prep guides, links, and student study notes tagged by
-          topic.
+          Company-specific PDFs, PPTX slides, prep links, and study notes tagged
+          by topic.
         </p>
       </div>
       <Suspense

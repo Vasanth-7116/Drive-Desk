@@ -55,6 +55,7 @@ enum ModerationStatus {
 
 enum ResourceType {
   PDF
+  PPTX
   LINK
   NOTE
 }
@@ -220,6 +221,10 @@ model Resource {
   type         ResourceType
   url          String?
   content      String?
+  filePath     String?
+  fileName     String?
+  fileSize     Int?
+  mimeType     String?
   topicTags    String[]
   uploadedById String
   uploadedBy   User         @relation(fields: [uploadedById], references: [id], onDelete: Cascade)

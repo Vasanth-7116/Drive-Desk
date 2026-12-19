@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { PlacementType } from "@prisma/client";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { AutoFilterBar } from "@/components/auto-filter-bar";
 import { DriveCard } from "@/components/drive-card";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,8 @@ async function UpcomingDrivesContent({
 }: {
   searchParams: Promise<UpcomingSearchParams>;
 }) {
+  const user = await requireUser();
   const params = await searchParams;
-  const user = await getCurrentUser();
   const departments = await db.department.findMany({ orderBy: { code: "asc" } });
 
   const dept = params.dept ?? "";

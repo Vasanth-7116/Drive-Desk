@@ -15,7 +15,8 @@ This document records the locked stack, implemented database models, routes, fea
 | Database | PostgreSQL (Supabase) | Configured via `DATABASE_URL` & `DIRECT_URL` |
 | ORM | Prisma `^6` (`6.19.3`) | Schema in `prisma/schema.prisma`, client singleton in `src/lib/db.ts`, seed in `prisma/seed.ts` |
 | Auth | Better Auth (`1.7.30`) | Google OAuth + Prisma adapter (`src/lib/auth.ts`, `src/lib/auth-client.ts`, `/api/auth/[...all]`) + roles + optional domain/admin env checks |
-| AI / Storage / Email | Deferred until keys are added | Schema models (`AiInsight`, `Resource`) are ready; deterministic topic & round aggregation runs in `src/lib/insights.ts` |
+| File Storage | Supabase Storage (Private bucket) | `@supabase/supabase-js` signed URLs via `src/lib/storage.ts`, `/api/resources/upload`, `/api/resources/[id]/download` |
+| AI / Email | Deferred until keys are added | Schema model `AiInsight` ready; deterministic topic & round aggregation runs in `src/lib/insights.ts` |
 
 ---
 
@@ -31,7 +32,7 @@ All tables pushed via `npx prisma db push` and seeded via `npx tsx prisma/seed.t
 - [x] `DriveDepartment` (`driveId`, `departmentId`)
 - [x] `Round` (`id`, `driveId`, `roundNumber`, `type`, `status` [`UPCOMING` | `IN_PROGRESS` | `COMPLETED`], `roundDate`, `shortlistedCount`, `description`, `updatedAt`)
 - [x] `Question` (`id`, `roundId`, `text`, `topicTags`, `difficulty`, `submittedById`, `status`)
-- [x] `Resource` (`id`, `companyId`, `title`, `type` [`PDF` | `LINK` | `NOTE`], `url`, `content`, `topicTags`, `uploadedById`)
+- [x] `Resource` (`id`, `companyId`, `title`, `type` [`PDF` | `PPTX` | `LINK` | `NOTE`], `url`, `content`, `filePath`, `fileName`, `fileSize`, `mimeType`, `topicTags`, `uploadedById`)
 - [x] `AiInsight` (`id`, `companyId`, `mostAskedTopics`, `roundPattern`, `prepSummary`, `generatedAt`)
 - [x] `Bookmark` (`userId`, `companyId`)
 
@@ -58,11 +59,11 @@ All tables pushed via `npx prisma db push` and seeded via `npx tsx prisma/seed.t
 - [x] Guided experience submission ([src/app/submit/page.tsx](./src/app/submit/page.tsx), [src/app/api/questions/route.ts](./src/app/api/questions/route.ts)) supporting existing or new rounds + personal submission status list
 - [x] Moderation queue ([src/app/moderate/page.tsx](./src/app/moderate/page.tsx), [src/app/api/questions/[id]/moderate/route.ts](./src/app/api/questions/%5Bid%5D/moderate/route.ts)) for `MODERATOR` / `ADMIN` with difficulty/tag editing and automatic insight recomputation
 - [x] Resources directory ([src/app/resources/page.tsx](./src/app/resources/page.tsx), [src/app/api/resources/route.ts](./src/app/api/resources/route.ts)) with search, company, topic tag, and type filters + Add Resource form (`LINK`, `NOTE`, `PDF` URL)
+- [x] Private PDF & PPTX file uploads ([src/lib/storage.ts](./src/lib/storage.ts), `/api/resources/upload`, `/api/resources/[id]/download`, `/api/resources/[id]`) restricted to `ADMIN` / `MODERATOR` uploads and signed-in downloads via Supabase Storage signed URLs
 - [x] Company bookmarking ([src/app/api/bookmarks/route.ts](./src/app/api/bookmarks/route.ts), [src/components/bookmark-button.tsx](./src/components/bookmark-button.tsx))
 - [x] Deterministic topic frequency & round pattern aggregation ([src/lib/insights.ts](./src/lib/insights.ts))
 
 ### Deferred (Requires Additional `.env` Keys)
-- [ ] Direct file upload for PDFs to Supabase Storage / Cloudflare R2 (`SUPABASE_*` or `R2_*` credentials)
 - [ ] Claude API LLM prep summary & auto-tagging (`ANTHROPIC_API_KEY`)
 - [ ] Email notifications & deadline reminders (`RESEND_API_KEY`, `CRON_SECRET`)
 

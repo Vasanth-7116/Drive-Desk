@@ -2,14 +2,13 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowUpRight,
   BookOpen,
   ExternalLink,
   Layers,
   Sparkles,
 } from "lucide-react";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import {
   recomputeCompanyInsights,
   type RoundPatternItem,
@@ -22,6 +21,7 @@ import {
 } from "@/lib/format";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { DriveCard } from "@/components/drive-card";
+import { ResourceCard } from "@/components/resource-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,8 +38,8 @@ async function CompanyDetailContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await requireUser();
   const { id } = await params;
-  const user = await getCurrentUser();
 
   const company = await db.company.findUnique({
     where: { id },
@@ -63,12 +63,6 @@ async function CompanyDetailContent({
           _count: { select: { rounds: true } },
         },
       },
-      resources: {
-        orderBy: { createdAt: "desc" },
-        include: {
-          uploadedBy: { select: { name: true } },
-        },
-      },
       aiInsights: true,
     },
   });
@@ -76,6 +70,16 @@ async function CompanyDetailContent({
   if (!company) {
     notFound();
   }
+
+  const companyResources = user
+    ? await db.resource.findMany({
+        where: { companyId: company.id },
+        orderBy: { createdAt: "desc" },
+        include: {
+          uploadedBy: { select: { name: true } },
+        },
+      })
+    : [];
 
   let insight = company.aiInsights[0] ?? null;
   if (!insight) {
@@ -250,7 +254,7 @@ async function CompanyDetailContent({
             Questions ({approvedQuestions.length})
           </TabsTrigger>
           <TabsTrigger value="resources">
-            Resources ({company.resources.length})
+            {user ? `Resources (${companyResources.length})` : "Resources"}
           </TabsTrigger>
         </TabsList>
 
@@ -318,66 +322,60 @@ async function CompanyDetailContent({
         </TabsContent>
 
         <TabsContent value="resources" className="space-y-3">
-          <div className="flex justify-end">
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/resources?companyId=${company.id}`}>
-                <BookOpen className="mr-1.5 h-4 w-4" />
-                Add / Browse Resources
-              </Link>
-            </Button>
-          </div>
-          {company.resources.length === 0 ? (
+          {!user ? (
             <Card>
-              <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                No study resources added for {company.name} yet.
+              <CardContent className="py-10 text-center space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Sign in with your college email to view and download study
+                  resources for {company.name}.
+                </p>
+                <Button asChild size="sm">
+                  <Link href="/login">Sign in</Link>
+                </Button>
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
-              {company.resources.map((res) => (
-                <Card key={res.id}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-base">{res.title}</CardTitle>
-                      <Badge variant="secondary">{res.type}</Badge>
-                    </div>
-                    <CardDescription>
-                      Shared by {res.uploadedBy.name}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3 text-sm">
-                    {res.content && (
-                      <p className="text-muted-foreground whitespace-pre-line">
-                        {res.content}
-                      </p>
-                    )}
-                    {res.url && (
-                      <a
-                        href={res.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                      >
-                        Open Resource <ArrowUpRight className="h-3.5 w-3.5" />
-                      </a>
-                    )}
-                    {res.topicTags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {res.topicTags.map((tag) => (
-                          <Badge
-                            key={tag}
-                            variant="outline"
-                            className="text-[11px]"
-                          >
-                            {tag}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
+            <>
+              <div className="flex justify-end">
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/resources?companyId=${company.id}`}>
+                    <BookOpen className="mr-1.5 h-4 w-4" />
+                    Browse All Resources
+                  </Link>
+                </Button>
+              </div>
+              {companyResources.length === 0 ? (
+                <Card>
+                  <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                    No study resources added for {company.name} yet.
                   </CardContent>
                 </Card>
-              ))}
-            </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {companyResources.map((res) => (
+                    <ResourceCard
+                      key={res.id}
+                      resource={{
+                        id: res.id,
+                        title: res.title,
+                        type: res.type,
+                        url: res.url,
+                        content: res.content,
+                        filePath: res.filePath,
+                        fileName: res.fileName,
+                        fileSize: res.fileSize,
+                        topicTags: res.topicTags,
+                        uploadedByName: res.uploadedBy.name,
+                      }}
+                      isSignedIn={true}
+                      canManage={
+                        user.role === "ADMIN" || user.role === "MODERATOR"
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </TabsContent>
       </Tabs>

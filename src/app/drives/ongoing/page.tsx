@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Activity } from "lucide-react";
 import { db } from "@/lib/db";
+import { requireUser } from "@/lib/session";
 import { AutoFilterBar } from "@/components/auto-filter-bar";
 import { OngoingDriveCard } from "@/components/ongoing-drive-card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ async function OngoingDrivesContent({
 }: {
   searchParams: Promise<OngoingSearchParams>;
 }) {
+  await requireUser();
   const params = await searchParams;
   const departments = await db.department.findMany({ orderBy: { code: "asc" } });
 

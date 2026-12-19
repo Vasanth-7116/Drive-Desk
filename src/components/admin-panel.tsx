@@ -48,6 +48,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AddResourceForm } from "@/components/add-resource-form";
+import { ResourceCard, type ResourceCardData } from "@/components/resource-card";
 
 export interface AdminRoundRow {
   id: string;
@@ -393,11 +395,13 @@ export function AdminPanel({
   companies,
   departments,
   users,
+  resources,
 }: {
   drives: AdminDriveRow[];
   companies: AdminCompanyRow[];
   departments: AdminDepartmentRow[];
   users: AdminUserRow[];
+  resources: ResourceCardData[];
 }) {
   const router = useRouter();
 
@@ -788,6 +792,9 @@ export function AdminPanel({
           </TabsTrigger>
           <TabsTrigger value="departments">
             Departments ({departments.length})
+          </TabsTrigger>
+          <TabsTrigger value="materials">
+            Materials ({resources.length})
           </TabsTrigger>
           <TabsTrigger value="users">Users ({users.length})</TabsTrigger>
         </TabsList>
@@ -1229,6 +1236,38 @@ export function AdminPanel({
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="materials" className="space-y-6">
+          <AddResourceForm
+            companies={companies.map((c) => ({ id: c.id, name: c.name }))}
+            canUploadFiles={true}
+            defaultMode="UPLOAD"
+          />
+
+          <div className="space-y-3">
+            <h3 className="text-base font-semibold">
+              All Placement Materials ({resources.length})
+            </h3>
+            {resources.length === 0 ? (
+              <Card>
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  No materials uploaded yet.
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {resources.map((res) => (
+                  <ResourceCard
+                    key={res.id}
+                    resource={res}
+                    isSignedIn={true}
+                    canManage={true}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </TabsContent>
       </Tabs>
 

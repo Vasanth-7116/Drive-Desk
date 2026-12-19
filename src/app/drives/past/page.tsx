@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { requireUser } from "@/lib/session";
 import { AutoFilterBar } from "@/components/auto-filter-bar";
 import { DriveCard } from "@/components/drive-card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ async function PastDrivesContent({
 }: {
   searchParams: Promise<PastSearchParams>;
 }) {
+  await requireUser();
   const params = await searchParams;
   const [departments, companies, allPastYears] = await Promise.all([
     db.department.findMany({ orderBy: { code: "asc" } }),

@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import {
   DIFFICULTY_LABELS,
   formatDate,
@@ -37,10 +37,10 @@ async function DriveDetailContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await requireUser();
   const { id } = await params;
-  const user = await getCurrentUser();
   const canSeeSubmitter =
-    user?.role === "MODERATOR" || user?.role === "ADMIN";
+    user.role === "MODERATOR" || user.role === "ADMIN";
 
   const drive = await db.drive.findUnique({
     where: { id },

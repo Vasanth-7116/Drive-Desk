@@ -8,6 +8,12 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (user.role !== "ADMIN" && user.role !== "MODERATOR") {
+    return NextResponse.json(
+      { error: "Only Moderators and Admins can add study resources." },
+      { status: 403 }
+    );
+  }
 
   const body = await request.json();
   const companyId = typeof body.companyId === "string" ? body.companyId : "";

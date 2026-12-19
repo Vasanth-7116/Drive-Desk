@@ -6,7 +6,7 @@ import { AdminPanel } from "@/components/admin-panel";
 async function AdminContent() {
   await requireRole(["ADMIN"]);
 
-  const [drives, companies, departments, users] = await Promise.all([
+  const [drives, companies, departments, users, resources] = await Promise.all([
     db.drive.findMany({
       orderBy: [{ status: "asc" }, { driveDate: "desc" }],
       include: {
@@ -27,6 +27,13 @@ async function AdminContent() {
     db.user.findMany({
       orderBy: { createdAt: "desc" },
       include: { department: { select: { code: true } } },
+    }),
+    db.resource.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        company: { select: { id: true, name: true } },
+        uploadedBy: { select: { name: true } },
+      },
     }),
   ]);
 
@@ -78,6 +85,19 @@ async function AdminContent() {
         email: u.email,
         role: u.role,
         departmentCode: u.department?.code ?? null,
+      }))}
+      resources={resources.map((r) => ({
+        id: r.id,
+        title: r.title,
+        type: r.type,
+        url: r.url,
+        content: r.content,
+        filePath: r.filePath,
+        fileName: r.fileName,
+        fileSize: r.fileSize,
+        topicTags: r.topicTags,
+        company: r.company,
+        uploadedByName: r.uploadedBy.name,
       }))}
     />
   );

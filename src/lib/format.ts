@@ -26,6 +26,13 @@ export function formatDateTimeInput(date: Date | string | null | undefined): str
   return d.toISOString().slice(0, 10);
 }
 
+export function formatFileSize(bytes: number | null | undefined): string {
+  if (!bytes || bytes <= 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export const PLACEMENT_TYPE_LABELS: Record<string, string> = {
   INTERNSHIP: "Internship",
   FULL_TIME: "Full-Time",
