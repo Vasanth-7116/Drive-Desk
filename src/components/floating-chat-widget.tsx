@@ -65,7 +65,7 @@ export function FloatingChatWidget() {
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
+  const [manualCompanyId, setManualCompanyId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [input, setInput] = useState("");
 
@@ -99,15 +99,14 @@ export function FloatingChatWidget() {
     }
   }, [isOpen, loadSessionsAndCompanies]);
 
-  // If the user is on /companies/<id>, preselect that company on a fresh chat
-  useEffect(() => {
-    if (!activeSessionId && pathname?.startsWith("/companies/")) {
-      const id = pathname.split("/")[2];
-      if (id && companies.some((c) => c.id === id)) {
-        setSelectedCompanyId(id);
-      }
-    }
-  }, [pathname, companies, activeSessionId]);
+  const routeCompanyId =
+    !activeSessionId && pathname?.startsWith("/companies/")
+      ? pathname.split("/")[2] ?? ""
+      : "";
+  const validRouteCompanyId = companies.some((c) => c.id === routeCompanyId)
+    ? routeCompanyId
+    : "";
+  const selectedCompanyId = manualCompanyId ?? validRouteCompanyId;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -125,7 +124,7 @@ export function FloatingChatWidget() {
         return;
       }
       setActiveSessionId(data.session.id);
-      setSelectedCompanyId(data.session.companyId ?? "");
+      setManualCompanyId(data.session.companyId ?? "");
       setMessages(data.session.messages ?? []);
     } catch {
       setError("Failed to load conversation.");
@@ -136,6 +135,7 @@ export function FloatingChatWidget() {
 
   function startNewChat() {
     setActiveSessionId(null);
+    setManualCompanyId(null);
     setMessages([]);
     setError(null);
     setShowHistory(false);
@@ -165,7 +165,7 @@ export function FloatingChatWidget() {
     if (!textOverride) setInput("");
 
     const optimisticUserMsg: ChatMessageItem = {
-      id: `temp-${Date.now()}`,
+      id: `temp-${crypto.randomUUID()}`,
       role: "USER",
       content: trimmed,
       createdAt: new Date().toISOString(),
@@ -304,7 +304,7 @@ export function FloatingChatWidget() {
         <span className="shrink-0 text-muted-foreground">Focus:</span>
         <select
           value={selectedCompanyId}
-          onChange={(e) => setSelectedCompanyId(e.target.value)}
+          onChange={(e) => setManualCompanyId(e.target.value)}
           className="h-7 flex-1 rounded-md border bg-background px-2 text-xs outline-none focus:ring-1 focus:ring-primary"
         >
           <option value="">All companies &amp; campus drives</option>

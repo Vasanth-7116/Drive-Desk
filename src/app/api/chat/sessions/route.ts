@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getCachedCompanies } from "@/lib/cached-data";
 import { getCurrentUser } from "@/lib/session";
 
 export async function GET() {
@@ -18,10 +19,7 @@ export async function GET() {
         _count: { select: { messages: true } },
       },
     }),
-    db.company.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    getCachedCompanies(),
   ]);
 
   return NextResponse.json({ sessions, companies });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { invalidateQuestionCache } from "@/lib/cache-tags";
 
 export async function DELETE() {
   const user = await getCurrentUser();
@@ -30,6 +31,8 @@ export async function DELETE() {
       where: { id: { in: ids }, status: "REJECTED" },
     });
   });
+
+  invalidateQuestionCache();
 
   return NextResponse.json({ deletedCount: result.count });
 }

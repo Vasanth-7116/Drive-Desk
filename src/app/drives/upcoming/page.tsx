@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { PlacementType } from "@prisma/client";
-import { db } from "@/lib/db";
+import {
+  getCachedDepartments,
+  getCachedDrivesForListing,
+} from "@/lib/cached-data";
 import { requireUser } from "@/lib/session";
-import { AutoFilterBar } from "@/components/auto-filter-bar";
-import { DriveCard } from "@/components/drive-card";
+import { FilterableUpcomingDrives } from "@/components/filterable-drives-views";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 interface UpcomingSearchParams {
   dept?: string;
@@ -21,120 +21,40 @@ async function UpcomingDrivesContent({
   searchParams: Promise<UpcomingSearchParams>;
 }) {
   const user = await requireUser();
-  const params = await searchParams;
-  const departments = await db.department.findMany({ orderBy: { code: "asc" } });
+  const [departments, drives, params] = await Promise.all([
+    getCachedDepartments(),
+    getCachedDrivesForListing("UPCOMING"),
+    searchParams,
+  ]);
 
-  const dept = params.dept ?? "";
-  const type = params.type ?? "";
-  const q = params.q?.trim() ?? "";
-  const eligibleOnly = params.eligibleOnly === "1";
-
-  const validTypes: string[] = ["INTERNSHIP", "FULL_TIME", "INTERN_PPO"];
-
-  const drives = await db.drive.findMany({
-    where: {
-      status: "UPCOMING",
-      ...(dept
-        ? {
-            eligibleDepartments: {
-              some: { departmentId: dept },
-            },
-          }
-        : {}),
-      ...(eligibleOnly && user?.departmentId
-        ? {
-            eligibleDepartments: {
-              some: { departmentId: user.departmentId },
-            },
-          }
-        : {}),
-      ...(eligibleOnly && user?.cgpa !== null && user?.cgpa !== undefined
-        ? {
-            minCgpa: { lte: user.cgpa },
-          }
-        : {}),
-      ...(validTypes.includes(type)
-        ? { placementType: type as PlacementType }
-        : {}),
-      ...(q
-        ? {
-            OR: [
-              { roleTitle: { contains: q, mode: "insensitive" } },
-              { eligibleBatch: { contains: q, mode: "insensitive" } },
-              { company: { name: { contains: q, mode: "insensitive" } } },
-            ],
-          }
-        : {}),
-    },
-    orderBy: { driveDate: "asc" },
-    include: {
-      company: { select: { id: true, name: true } },
-      eligibleDepartments: {
-        include: { department: { select: { id: true, code: true } } },
-      },
-      _count: { select: { rounds: true } },
-    },
-  });
+  const serializedDrives = drives.map((d) => ({
+    ...d,
+    driveDate: new Date(d.driveDate).toISOString(),
+    registrationDeadline: d.registrationDeadline
+      ? new Date(d.registrationDeadline).toISOString()
+      : null,
+  }));
 
   return (
-    <div className="space-y-6">
-      <AutoFilterBar
-        textInputs={[
-          {
-            name: "q",
-            defaultValue: q,
-            placeholder: "Search company or role...",
-            wide: true,
-          },
-        ]}
-        selects={[
-          {
-            name: "dept",
-            defaultValue: dept,
-            allLabel: "All departments",
-            options: departments.map((d) => ({
-              value: d.id,
-              label: `${d.code} — ${d.name}`,
-            })),
-          },
-          {
-            name: "type",
-            defaultValue: type,
-            allLabel: "All placement types",
-            options: [
-              { value: "FULL_TIME", label: "Full-Time" },
-              { value: "INTERN_PPO", label: "Internship + PPO" },
-              { value: "INTERNSHIP", label: "Internship" },
-            ],
-          },
-        ]}
-        checkbox={
-          user && user.role === "STUDENT"
-            ? {
-                name: "eligibleOnly",
-                checked: eligibleOnly,
-                label: `Only show drives matching my profile (${
-                  user.department?.code ?? "any dept"
-                }, CGPA ${user.cgpa !== null ? user.cgpa : "unset"})`,
-              }
-            : undefined
-        }
-      />
-
-      {drives.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            No upcoming drives found matching those filters.
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {drives.map((drive) => (
-            <DriveCard key={drive.id} drive={drive} />
-          ))}
-        </div>
-      )}
-    </div>
+    <FilterableUpcomingDrives
+      drives={serializedDrives}
+      departments={departments}
+      initialFilters={{
+        q: params.q?.trim() ?? "",
+        dept: params.dept ?? "",
+        type: params.type ?? "",
+        eligibleOnly: params.eligibleOnly === "1",
+      }}
+      studentProfile={
+        user.role === "STUDENT"
+          ? {
+              departmentId: user.departmentId,
+              departmentCode: user.department?.code ?? null,
+              cgpa: user.cgpa,
+            }
+          : null
+      }
+    />
   );
 }
 

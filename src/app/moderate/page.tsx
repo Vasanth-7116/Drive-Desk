@@ -1,82 +1,18 @@
 import { Suspense } from "react";
 import { requireRole } from "@/lib/session";
-import { db } from "@/lib/db";
-import {
-  ModerationQueue,
-  type ModerationQuestionItem,
-} from "@/components/moderation-queue";
+import { getCachedModerationData } from "@/lib/cached-data";
+import { ModerationQueue } from "@/components/moderation-queue";
 
 async function ModerateContent() {
   await requireRole(["MODERATOR", "ADMIN"]);
-
-  const include = {
-    submittedBy: { select: { name: true, email: true } },
-    round: {
-      include: {
-        drive: {
-          include: {
-            company: { select: { id: true, name: true } },
-          },
-        },
-      },
-    },
-  } as const;
-
-  const [pending, approved, rejected, rejectedTotal] = await Promise.all([
-    db.question.findMany({
-      where: { status: "PENDING" },
-      orderBy: { createdAt: "asc" },
-      include,
-    }),
-    db.question.findMany({
-      where: { status: "APPROVED" },
-      orderBy: { updatedAt: "desc" },
-      take: 30,
-      include,
-    }),
-    db.question.findMany({
-      where: { status: "REJECTED" },
-      orderBy: { updatedAt: "desc" },
-      take: 30,
-      include,
-    }),
-    db.question.count({
-      where: { status: "REJECTED" },
-    }),
-  ]);
-
-  const serialize = (
-    rows: typeof pending
-  ): ModerationQuestionItem[] =>
-    rows.map((q) => ({
-      id: q.id,
-      text: q.text,
-      status: q.status,
-      difficulty: q.difficulty,
-      topicTags: q.topicTags,
-      createdAt: q.createdAt.toISOString(),
-      updatedAt: q.updatedAt.toISOString(),
-      submittedBy: q.submittedBy,
-      round: {
-        roundNumber: q.round.roundNumber,
-        type: q.round.type,
-        drive: {
-          id: q.round.drive.id,
-          roleTitle: q.round.drive.roleTitle,
-          company: {
-            id: q.round.drive.company.id,
-            name: q.round.drive.company.name,
-          },
-        },
-      },
-    }));
+  const data = await getCachedModerationData();
 
   return (
     <ModerationQueue
-      pending={serialize(pending)}
-      approved={serialize(approved)}
-      rejected={serialize(rejected)}
-      rejectedTotal={rejectedTotal}
+      pending={data.pending}
+      approved={data.approved}
+      rejected={data.rejected}
+      rejectedTotal={data.rejectedTotal}
     />
   );
 }

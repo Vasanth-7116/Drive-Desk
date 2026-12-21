@@ -3,6 +3,7 @@ import { DriveStatus, PlacementType, RoundType } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { indexDrive } from "@/lib/rag";
+import { invalidateDriveCache } from "@/lib/cache-tags";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -104,6 +105,7 @@ export async function POST(request: Request) {
   await indexDrive(drive.id).catch((err) =>
     console.warn("[RAG_SYNC] Failed to index new drive:", err)
   );
+  invalidateDriveCache();
 
   return NextResponse.json({ drive }, { status: 201 });
 }

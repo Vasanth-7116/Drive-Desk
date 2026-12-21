@@ -13,8 +13,8 @@ import { formatDate, PLACEMENT_TYPE_LABELS } from "@/lib/format";
 export interface DriveCardData {
   id: string;
   roleTitle: string;
-  driveDate: Date;
-  registrationDeadline: Date | null;
+  driveDate: Date | string;
+  registrationDeadline: Date | string | null;
   status: string;
   placementType: string;
   package: string | null;

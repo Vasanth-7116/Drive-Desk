@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { recomputeCompanyInsights } from "@/lib/insights";
 import { checkDriveSubmissionEligibility } from "@/lib/eligibility";
 import { indexDrive, indexQuestion } from "@/lib/rag";
+import { invalidateQuestionCache } from "@/lib/cache-tags";
+import { revalidateTag } from "next/cache";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -111,6 +113,9 @@ export async function POST(request: Request) {
       indexQuestion(question.id),
       indexDrive(drive.id),
     ]);
+    invalidateQuestionCache();
+  } else {
+    revalidateTag("moderation", { expire: 0 });
   }
 
   return NextResponse.json({ question }, { status: 201 });

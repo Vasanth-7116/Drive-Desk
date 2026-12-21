@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
+import { invalidateCompanyCache } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 
 export async function POST(request: Request) {
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
       description: description || null,
     },
   });
+
+  invalidateCompanyCache();
 
   return NextResponse.json({ company }, { status: 201 });
 }

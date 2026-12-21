@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Role } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
+import { invalidateUserCache } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 
 export async function PATCH(
@@ -24,6 +25,8 @@ export async function PATCH(
     where: { id },
     data: { role: role as Role },
   });
+
+  invalidateUserCache(id);
 
   return NextResponse.json({ user: updated });
 }

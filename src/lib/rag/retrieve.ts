@@ -1,6 +1,7 @@
 import type { Content } from "@google/genai";
 import { RagSourceType } from "@prisma/client";
 import { db } from "@/lib/db";
+import { getCachedCompanies } from "@/lib/cached-data";
 import {
   DIFFICULTY_LABELS,
   DRIVE_STATUS_LABELS,
@@ -51,15 +52,23 @@ const COMPANY_ALIAS_MAP: Record<string, string[]> = {
   reliance: ["reliance"],
 };
 
+async function getCompaniesList(): Promise<{ id: string; name: string }[]> {
+  try {
+    return await getCachedCompanies();
+  } catch {
+    return db.company.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    });
+  }
+}
+
 async function detectTargetCompanyIds(
   query: string,
   explicitCompanyId?: string | null,
   historyTexts: string[] = []
 ): Promise<{ id: string; name: string }[]> {
-  const companies = await db.company.findMany({
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
+  const companies = await getCompaniesList();
 
   if (explicitCompanyId) {
     const exact = companies.find((c) => c.id === explicitCompanyId);
@@ -306,10 +315,9 @@ async function buildCampusOverviewContext(): Promise<{
 }
 
 async function searchVectorChunks(
-  query: string,
+  queryVec: number[],
   companyIds: string[]
 ): Promise<VectorSearchRow[]> {
-  const queryVec = await embedQuery(query);
   const vecLiteral = toPgVectorLiteral(queryVec);
 
   if (companyIds.length > 0) {
@@ -369,12 +377,14 @@ export async function answerPlacementQuestion(params: {
   );
   const matchedCompanyIds = matchedCompanies.map((c) => c.id);
 
-  const [structuredContext, vectorRows] = await Promise.all([
+  const [structuredContext, queryVec] = await Promise.all([
     matchedCompanyIds.length > 0
       ? buildStructuredCompanyContext(matchedCompanyIds)
       : buildCampusOverviewContext(),
-    searchVectorChunks(params.query, matchedCompanyIds),
+    embedQuery(params.query),
   ]);
+
+  const vectorRows = await searchVectorChunks(queryVec, matchedCompanyIds);
 
   const vectorContextLines =
     vectorRows.length > 0

@@ -1,9 +1,9 @@
 import { GoogleGenAI, type Content } from "@google/genai";
 
-export const GEMINI_CHAT_MODEL = "gemini-3.5-flash";
+export const GEMINI_CHAT_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODELS = [
-  "gemini-3.5-flash-lite",
   "gemini-flash-latest",
+  "gemini-3.5-flash",
 ];
 export const GEMINI_EMBED_MODEL = "gemini-embedding-001";
 export const EMBEDDING_DIMENSIONS = 768;

@@ -3,6 +3,7 @@ import { DriveStatus, PlacementType } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { indexDrive, removeSourceChunks } from "@/lib/rag";
+import { invalidateDriveCache } from "@/lib/cache-tags";
 
 const ALLOWED_TRANSITIONS: Record<DriveStatus, DriveStatus[]> = {
   UPCOMING: ["UPCOMING", "ONGOING"],
@@ -191,6 +192,7 @@ export async function PATCH(
   await indexDrive(id).catch((err) =>
     console.warn("[RAG_SYNC] Failed to re-index updated drive:", err)
   );
+  invalidateDriveCache();
 
   return NextResponse.json({ drive: updated });
 }
@@ -216,5 +218,6 @@ export async function DELETE(
       r.questions.map((q) => removeSourceChunks("QUESTION", q.id))
     ),
   ]);
+  invalidateDriveCache();
   return NextResponse.json({ deleted: true });
 }

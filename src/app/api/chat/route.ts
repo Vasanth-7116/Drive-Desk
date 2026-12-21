@@ -92,42 +92,42 @@ export async function POST(request: Request) {
       history,
     });
 
-    const userMessage = await db.chatMessage.create({
-      data: {
-        sessionId: session.id,
-        role: "USER",
-        content: rawMessage,
-      },
-    });
-
-    const assistantMessage = await db.chatMessage.create({
-      data: {
-        sessionId: session.id,
-        role: "ASSISTANT",
-        content: ragResult.answer,
-        sources: ragResult.sources as unknown as Prisma.InputJsonValue,
-      },
-    });
-
     const nextTitle =
       session.title === "New chat" || session.messages.length === 0
         ? buildSessionTitle(rawMessage)
         : session.title;
 
-    const updatedSession = await db.chatSession.update({
-      where: { id: session.id },
-      data: {
-        title: nextTitle,
-        ...(requestedCompanyId !== undefined && requestedCompanyId !== session.companyId
-          ? { companyId: requestedCompanyId }
-          : {}),
-        updatedAt: new Date(),
-      },
-      include: {
-        company: { select: { id: true, name: true } },
-        _count: { select: { messages: true } },
-      },
-    });
+    const [userMessage, assistantMessage, updatedSession] = await db.$transaction([
+      db.chatMessage.create({
+        data: {
+          sessionId: session.id,
+          role: "USER",
+          content: rawMessage,
+        },
+      }),
+      db.chatMessage.create({
+        data: {
+          sessionId: session.id,
+          role: "ASSISTANT",
+          content: ragResult.answer,
+          sources: ragResult.sources as unknown as Prisma.InputJsonValue,
+        },
+      }),
+      db.chatSession.update({
+        where: { id: session.id },
+        data: {
+          title: nextTitle,
+          ...(requestedCompanyId !== undefined && requestedCompanyId !== session.companyId
+            ? { companyId: requestedCompanyId }
+            : {}),
+          updatedAt: new Date(),
+        },
+        include: {
+          company: { select: { id: true, name: true } },
+          _count: { select: { messages: true } },
+        },
+      }),
+    ]);
 
     return NextResponse.json({
       session: updatedSession,

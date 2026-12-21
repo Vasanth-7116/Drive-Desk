@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { deletePlacementMaterial } from "@/lib/storage";
 import { removeSourceChunks } from "@/lib/rag";
+import { invalidateResourceCache } from "@/lib/cache-tags";
 
 export async function DELETE(
   _request: Request,
@@ -38,5 +39,6 @@ export async function DELETE(
   await removeSourceChunks("RESOURCE", id).catch((err) =>
     console.warn("[RAG_SYNC] Failed to remove resource chunks:", err)
   );
+  invalidateResourceCache();
   return NextResponse.json({ deleted: true });
 }

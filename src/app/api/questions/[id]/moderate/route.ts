@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { Difficulty, ModerationStatus } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { recomputeCompanyInsights } from "@/lib/insights";
 import { indexDrive, indexQuestion, removeSourceChunks } from "@/lib/rag";
+import { invalidateQuestionCache } from "@/lib/cache-tags";
 
 export async function PATCH(
   request: Request,
@@ -57,11 +58,17 @@ export async function PATCH(
     },
   });
 
-  await recomputeCompanyInsights(existing.round.drive.companyId);
-  await Promise.allSettled([
-    indexQuestion(id),
-    indexDrive(existing.round.driveId),
-  ]);
+  invalidateQuestionCache();
+
+  after(async () => {
+    await recomputeCompanyInsights(existing.round.drive.companyId).catch((err) =>
+      console.warn("[INSIGHTS_SYNC] Failed to recompute insights:", err)
+    );
+    await Promise.allSettled([
+      indexQuestion(id),
+      indexDrive(existing.round.driveId),
+    ]);
+  });
 
   return NextResponse.json({ question: updated });
 }
@@ -93,9 +100,13 @@ export async function DELETE(
   }
 
   await db.question.delete({ where: { id } });
-  await removeSourceChunks("QUESTION", id).catch((err) =>
-    console.warn("[RAG_SYNC] Failed to clean deleted question chunks:", err)
-  );
+  invalidateQuestionCache();
+
+  after(async () => {
+    await removeSourceChunks("QUESTION", id).catch((err) =>
+      console.warn("[RAG_SYNC] Failed to clean deleted question chunks:", err)
+    );
+  });
 
   return NextResponse.json({ deleted: true });
 }

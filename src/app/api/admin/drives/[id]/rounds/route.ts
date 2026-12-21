@@ -3,6 +3,7 @@ import { RoundStatus, RoundType } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { indexDrive } from "@/lib/rag";
+import { invalidateDriveCache } from "@/lib/cache-tags";
 
 const VALID_ROUND_TYPES = ["APTITUDE", "CODING", "TECHNICAL", "HR", "GD", "OTHER"];
 const VALID_ROUND_STATUSES = ["UPCOMING", "IN_PROGRESS", "COMPLETED"];
@@ -98,6 +99,7 @@ export async function POST(
   await indexDrive(driveId).catch((err) =>
     console.warn("[RAG_SYNC] Failed to re-index drive after adding round:", err)
   );
+  invalidateDriveCache();
 
   return NextResponse.json({ round }, { status: 201 });
 }

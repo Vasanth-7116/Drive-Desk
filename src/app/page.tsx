@@ -11,6 +11,7 @@ import {
   MessageSquarePlus,
 } from "lucide-react";
 import { db } from "@/lib/db";
+import { getCachedDashboardData } from "@/lib/cached-data";
 import { requireUser } from "@/lib/session";
 import { DriveCard } from "@/components/drive-card";
 import { OngoingDriveCard } from "@/components/ongoing-drive-card";
@@ -29,76 +30,8 @@ async function DashboardContent() {
   const isStudent = user.role === "STUDENT";
   const studentDeptId = isStudent ? user.departmentId : null;
 
-  const [
-    upcomingCount,
-    ongoingCount,
-    pastCount,
-    questionCount,
-    resourceCount,
-    ongoingDrives,
-    upcomingDrives,
-    recentPastDrives,
-    bookmarks,
-  ] = await Promise.all([
-    db.drive.count({ where: { status: "UPCOMING" } }),
-    db.drive.count({ where: { status: "ONGOING" } }),
-    db.drive.count({ where: { status: "COMPLETED" } }),
-    db.question.count({ where: { status: "APPROVED" } }),
-    db.resource.count(),
-    db.drive.findMany({
-      where: {
-        status: "ONGOING",
-        ...(studentDeptId
-          ? {
-              eligibleDepartments: {
-                some: { departmentId: studentDeptId },
-              },
-            }
-          : {}),
-      },
-      orderBy: { updatedAt: "desc" },
-      take: 4,
-      include: {
-        company: { select: { id: true, name: true } },
-        eligibleDepartments: {
-          include: { department: { select: { id: true, code: true } } },
-        },
-        rounds: { orderBy: { roundNumber: "asc" } },
-      },
-    }),
-    db.drive.findMany({
-      where: {
-        status: "UPCOMING",
-        ...(studentDeptId
-          ? {
-              eligibleDepartments: {
-                some: { departmentId: studentDeptId },
-              },
-            }
-          : {}),
-      },
-      orderBy: { driveDate: "asc" },
-      take: 6,
-      include: {
-        company: { select: { id: true, name: true } },
-        eligibleDepartments: {
-          include: { department: { select: { id: true, code: true } } },
-        },
-        _count: { select: { rounds: true } },
-      },
-    }),
-    db.drive.findMany({
-      where: { status: "COMPLETED" },
-      orderBy: { driveDate: "desc" },
-      take: 3,
-      include: {
-        company: { select: { id: true, name: true } },
-        eligibleDepartments: {
-          include: { department: { select: { id: true, code: true } } },
-        },
-        _count: { select: { rounds: true } },
-      },
-    }),
+  const [dashboard, bookmarks] = await Promise.all([
+    getCachedDashboardData(),
     user && user.role !== "ADMIN"
       ? db.bookmark.findMany({
           where: { userId: user.id },
@@ -113,6 +46,36 @@ async function DashboardContent() {
         })
       : Promise.resolve([]),
   ]);
+
+  const {
+    upcomingCount,
+    ongoingCount,
+    pastCount,
+    questionCount,
+    resourceCount,
+  } = dashboard;
+
+  const ongoingDrives = (
+    studentDeptId
+      ? dashboard.ongoingDrives.filter(
+          (d) =>
+            d.eligibleDepartments.length === 0 ||
+            d.eligibleDepartments.some((ed) => ed.departmentId === studentDeptId)
+        )
+      : dashboard.ongoingDrives
+  ).slice(0, 4);
+
+  const upcomingDrives = (
+    studentDeptId
+      ? dashboard.upcomingDrives.filter(
+          (d) =>
+            d.eligibleDepartments.length === 0 ||
+            d.eligibleDepartments.some((ed) => ed.departmentId === studentDeptId)
+        )
+      : dashboard.upcomingDrives
+  ).slice(0, 6);
+
+  const recentPastDrives = dashboard.recentPastDrives;
 
   return (
     <div className="space-y-8">

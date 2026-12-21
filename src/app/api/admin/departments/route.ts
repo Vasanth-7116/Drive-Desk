@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
+import { invalidateDepartmentCache } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 
 export async function POST(request: Request) {
@@ -22,6 +23,8 @@ export async function POST(request: Request) {
   const department = await db.department.create({
     data: { code, name },
   });
+
+  invalidateDepartmentCache();
 
   return NextResponse.json({ department }, { status: 201 });
 }

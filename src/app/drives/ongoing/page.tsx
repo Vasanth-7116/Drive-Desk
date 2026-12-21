@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Activity } from "lucide-react";
-import { db } from "@/lib/db";
+import {
+  getCachedDepartments,
+  getCachedDrivesForListing,
+} from "@/lib/cached-data";
 import { requireUser } from "@/lib/session";
-import { AutoFilterBar } from "@/components/auto-filter-bar";
-import { OngoingDriveCard } from "@/components/ongoing-drive-card";
+import { FilterableOngoingDrives } from "@/components/filterable-drives-views";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 interface OngoingSearchParams {
   dept?: string;
@@ -19,100 +19,34 @@ async function OngoingDrivesContent({
   searchParams: Promise<OngoingSearchParams>;
 }) {
   await requireUser();
-  const params = await searchParams;
-  const departments = await db.department.findMany({ orderBy: { code: "asc" } });
+  const [departments, drives, params] = await Promise.all([
+    getCachedDepartments(),
+    getCachedDrivesForListing("ONGOING"),
+    searchParams,
+  ]);
 
-  const dept = params.dept ?? "";
-  const q = params.q?.trim() ?? "";
-
-  const drives = await db.drive.findMany({
-    where: {
-      status: "ONGOING",
-      ...(dept
-        ? {
-            eligibleDepartments: {
-              some: { departmentId: dept },
-            },
-          }
-        : {}),
-      ...(q
-        ? {
-            OR: [
-              { roleTitle: { contains: q, mode: "insensitive" } },
-              { eligibleBatch: { contains: q, mode: "insensitive" } },
-              { company: { name: { contains: q, mode: "insensitive" } } },
-            ],
-          }
-        : {}),
-    },
-    orderBy: { updatedAt: "desc" },
-    include: {
-      company: { select: { id: true, name: true } },
-      eligibleDepartments: {
-        include: { department: { select: { id: true, code: true } } },
-      },
-      rounds: {
-        orderBy: { roundNumber: "asc" },
-      },
-    },
-  });
+  const serializedDrives = drives.map((d) => ({
+    ...d,
+    driveDate: new Date(d.driveDate).toISOString(),
+    updatedAt: new Date(d.updatedAt).toISOString(),
+    rounds:
+      "rounds" in d && Array.isArray(d.rounds)
+        ? d.rounds.map((r) => ({
+            ...r,
+            roundDate: r.roundDate ? new Date(r.roundDate).toISOString() : null,
+          }))
+        : [],
+  }));
 
   return (
-    <div className="space-y-6">
-      <AutoFilterBar
-        textInputs={[
-          {
-            name: "q",
-            defaultValue: q,
-            placeholder: "Search ongoing company or role...",
-            wide: true,
-          },
-        ]}
-        selects={[
-          {
-            name: "dept",
-            defaultValue: dept,
-            allLabel: "All departments",
-            options: departments.map((d) => ({
-              value: d.id,
-              label: `${d.code} — ${d.name}`,
-            })),
-          },
-        ]}
-      />
-
-      {drives.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center space-y-3">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <Activity className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <p className="font-medium">No ongoing placements right now</p>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                {dept || q
-                  ? "No active drives match your current department or search filter."
-                  : "When the placement cell starts a drive, live round progress and shortlists will appear here."}
-              </p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2 pt-1">
-              <Button asChild size="sm" variant="outline">
-                <Link href="/drives/upcoming">Browse Upcoming Drives</Link>
-              </Button>
-              <Button asChild size="sm" variant="ghost">
-                <Link href="/drives/past">View Past Drives</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {drives.map((drive) => (
-            <OngoingDriveCard key={drive.id} drive={drive} />
-          ))}
-        </div>
-      )}
-    </div>
+    <FilterableOngoingDrives
+      drives={serializedDrives}
+      departments={departments}
+      initialFilters={{
+        q: params.q?.trim() ?? "",
+        dept: params.dept ?? "",
+      }}
+    />
   );
 }
 

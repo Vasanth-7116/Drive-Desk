@@ -28,7 +28,7 @@ export interface OngoingRoundItem {
   roundNumber: number;
   type: string;
   status: string;
-  roundDate: Date | null;
+  roundDate: Date | string | null;
   shortlistedCount: number | null;
   description: string | null;
 }
@@ -36,12 +36,12 @@ export interface OngoingRoundItem {
 export interface OngoingDriveCardData {
   id: string;
   roleTitle: string;
-  driveDate: Date;
+  driveDate: Date | string;
   placementType: string;
   package: string | null;
   stipend: string | null;
   eligibleBatch?: string | null;
-  updatedAt: Date;
+  updatedAt: Date | string;
   company: {
     id: string;
     name: string;
