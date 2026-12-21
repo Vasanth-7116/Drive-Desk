@@ -19,6 +19,7 @@ interface DriveOption {
   id: string;
   roleTitle: string;
   driveDate: string;
+  eligibleBatch?: string | null;
   companyName: string;
   rounds: {
     id: string;
@@ -26,13 +27,6 @@ interface DriveOption {
     type: string;
     description: string | null;
   }[];
-}
-
-function getNextRoundNumber(
-  rounds: { roundNumber: number }[] | undefined
-): number {
-  if (!rounds || rounds.length === 0) return 1;
-  return Math.max(...rounds.map((r) => r.roundNumber)) + 1;
 }
 
 export function SubmitExperienceForm({
@@ -44,16 +38,9 @@ export function SubmitExperienceForm({
 }) {
   const router = useRouter();
   const initialDriveId = defaultDriveId ?? drives[0]?.id ?? "";
-  const initialDrive = drives.find((d) => d.id === initialDriveId);
 
   const [driveId, setDriveId] = useState(initialDriveId);
-  const [roundMode, setRoundMode] = useState<"existing" | "new">("existing");
   const [roundId, setRoundId] = useState("");
-  const [roundNumber, setRoundNumber] = useState(() =>
-    String(getNextRoundNumber(initialDrive?.rounds))
-  );
-  const [roundType, setRoundType] = useState("TECHNICAL");
-  const [roundDescription, setRoundDescription] = useState("");
   const [text, setText] = useState("");
   const [difficulty, setDifficulty] = useState("MEDIUM");
   const [topicTags, setTopicTags] = useState("");
@@ -67,17 +54,15 @@ export function SubmitExperienceForm({
   );
 
   const availableRounds = selectedDrive?.rounds ?? [];
-  const nextRoundNumber = getNextRoundNumber(availableRounds);
-  const effectiveMode =
-    availableRounds.length === 0 ? "new" : roundMode;
-
-  const duplicateRound =
-    effectiveMode === "new"
-      ? availableRounds.find((r) => r.roundNumber === Number(roundNumber))
-      : undefined;
+  const hasRounds = availableRounds.length > 0;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!hasRounds || !roundId) {
+      setError("Please select a round for this drive.");
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
     setSuccess(null);
@@ -88,11 +73,7 @@ export function SubmitExperienceForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           driveId,
-          roundId: effectiveMode === "existing" ? roundId : "",
-          roundNumber: effectiveMode === "new" ? Number(roundNumber) : undefined,
-          roundType: effectiveMode === "new" ? roundType : undefined,
-          roundDescription:
-            effectiveMode === "new" ? roundDescription : undefined,
+          roundId,
           text,
           difficulty,
           topicTags,
@@ -106,19 +87,11 @@ export function SubmitExperienceForm({
 
       setText("");
       setTopicTags("");
-      if (effectiveMode === "new" && data.question?.roundId) {
-        setRoundMode("existing");
-        setRoundId(data.question.roundId);
-        setRoundDescription("");
-        setRoundNumber(String(nextRoundNumber + 1));
-      }
 
       const isApproved = data.question?.status === "APPROVED";
       setSuccess(
         isApproved
           ? "Question published immediately!"
-          : data.createdNewRound
-          ? "New round added! Your question is pending moderator approval."
           : "Submitted! A moderator will review and publish it shortly."
       );
       router.refresh();
@@ -146,50 +119,24 @@ export function SubmitExperienceForm({
               required
               value={driveId}
               onChange={(e) => {
-                const nextId = e.target.value;
-                setDriveId(nextId);
+                setDriveId(e.target.value);
                 setRoundId("");
-                const nextDrive = drives.find((d) => d.id === nextId);
-                setRoundNumber(String(getNextRoundNumber(nextDrive?.rounds)));
               }}
               className="mt-1.5 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
             >
               {drives.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.companyName} — {d.roleTitle} (
-                  {new Date(d.driveDate).getFullYear()})
+                  {new Date(d.driveDate).getFullYear()}
+                  {d.eligibleBatch ? ` • ${d.eligibleBatch}` : ""})
                 </option>
               ))}
             </select>
           </div>
 
-          {availableRounds.length > 0 && (
-            <div className="flex gap-2 text-xs">
-              <Button
-                type="button"
-                size="sm"
-                variant={effectiveMode === "existing" ? "default" : "outline"}
-                onClick={() => setRoundMode("existing")}
-              >
-                Select Existing Round
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={effectiveMode === "new" ? "default" : "outline"}
-                onClick={() => {
-                  setRoundMode("new");
-                  setRoundNumber(String(nextRoundNumber));
-                }}
-              >
-                Add New Round
-              </Button>
-            </div>
-          )}
-
-          {effectiveMode === "existing" ? (
-            <div>
-              <Label htmlFor="sub-round">Round</Label>
+          <div>
+            <Label htmlFor="sub-round">Round</Label>
+            {hasRounds ? (
               <select
                 id="sub-round"
                 required
@@ -205,59 +152,13 @@ export function SubmitExperienceForm({
                   </option>
                 ))}
               </select>
-            </div>
-          ) : (
-            <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="new-r-num">Round #</Label>
-                <Input
-                  id="new-r-num"
-                  type="number"
-                  min={1}
-                  max={15}
-                  required
-                  value={roundNumber}
-                  onChange={(e) => setRoundNumber(e.target.value)}
-                  className="mt-1.5"
-                />
-              </div>
-              <div>
-                <Label htmlFor="new-r-type">Round Type</Label>
-                <select
-                  id="new-r-type"
-                  value={roundType}
-                  onChange={(e) => setRoundType(e.target.value)}
-                  className="mt-1.5 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
-                >
-                  <option value="APTITUDE">Aptitude</option>
-                  <option value="CODING">Coding</option>
-                  <option value="TECHNICAL">Technical Interview</option>
-                  <option value="HR">HR Interview</option>
-                  <option value="GD">Group Discussion</option>
-                  <option value="OTHER">Other</option>
-                </select>
-              </div>
-              <div>
-                <Label htmlFor="new-r-desc">Round Summary</Label>
-                <Input
-                  id="new-r-desc"
-                  placeholder="e.g., 2 DSA problems"
-                  value={roundDescription}
-                  onChange={(e) => setRoundDescription(e.target.value)}
-                  className="mt-1.5"
-                />
-              </div>
-              {duplicateRound && (
-                <p className="text-xs text-destructive sm:col-span-3">
-                  Round {duplicateRound.roundNumber} (
-                  {ROUND_TYPE_LABELS[duplicateRound.type] ??
-                    duplicateRound.type}
-                  ) already exists for this drive. Next unused round is{" "}
-                  {nextRoundNumber}.
-                </p>
-              )}
-            </div>
-          )}
+            ) : (
+              <p className="mt-1.5 rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                No rounds have been added to this drive yet. Ask the Placement
+                Cell to add rounds before submitting questions.
+              </p>
+            )}
+          </div>
 
           <div>
             <Label htmlFor="sub-text">Question / Prompt Asked</Label>
@@ -305,7 +206,7 @@ export function SubmitExperienceForm({
             </p>
           )}
 
-          <Button type="submit" disabled={submitting || Boolean(duplicateRound)}>
+          <Button type="submit" disabled={submitting || !hasRounds}>
             {submitting ? "Submitting..." : "Submit Question"}
           </Button>
         </form>

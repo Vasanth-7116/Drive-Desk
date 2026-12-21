@@ -108,8 +108,8 @@ export function ProfileForm({
       <CardHeader>
         <CardTitle>Academic Profile</CardTitle>
         <CardDescription>
-          Set your department and CGPA so upcoming drives are tailored to your
-          eligibility.
+          Set your department, batch (graduation year), and CGPA so drives and
+          question submissions match your eligibility.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -149,17 +149,38 @@ export function ProfileForm({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="year">Graduation Year</Label>
+              <Label htmlFor="year">Graduation Year / Batch</Label>
               <Input
                 id="year"
                 type="number"
                 min={2020}
                 max={2035}
-                placeholder="2027"
+                placeholder="2026"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
                 className="mt-1.5"
               />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {[
+                  { batch: "2022 - 2026", grad: "2026" },
+                  { batch: "2023 - 2027", grad: "2027" },
+                  { batch: "2024 - 2028", grad: "2028" },
+                  { batch: "2025 - 2029", grad: "2029" },
+                ].map((opt) => (
+                  <button
+                    key={opt.grad}
+                    type="button"
+                    onClick={() => setYear(opt.grad)}
+                    className={`rounded border px-1.5 py-0.5 text-[11px] transition-colors ${
+                      year === opt.grad
+                        ? "border-primary bg-primary/10 text-primary font-medium"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    {opt.batch}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <Label htmlFor="cgpa">Current CGPA</Label>

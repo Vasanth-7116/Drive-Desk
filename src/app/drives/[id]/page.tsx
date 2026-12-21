@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { checkDriveSubmissionEligibility } from "@/lib/eligibility";
 import {
   DIFFICULTY_LABELS,
   formatDate,
@@ -92,6 +93,17 @@ async function DriveDetailContent({
   const progressPct =
     totalRounds > 0 ? Math.round((completedRounds / totalRounds) * 100) : 0;
 
+  const canSubmitForDrive =
+    user.role !== "ADMIN" &&
+    checkDriveSubmissionEligibility(
+      {
+        departmentId: user.departmentId,
+        departmentCode: user.department?.code ?? null,
+        year: user.year,
+      },
+      drive
+    ).eligible;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -110,7 +122,7 @@ async function DriveDetailContent({
               Company Page
             </Link>
           </Button>
-          {drive.status === "COMPLETED" && user?.role !== "ADMIN" && (
+          {canSubmitForDrive && (
             <Button asChild size="sm">
               <Link href={`/submit?driveId=${drive.id}`}>
                 <MessageSquarePlus className="mr-1.5 h-4 w-4" />
@@ -306,7 +318,7 @@ async function DriveDetailContent({
             </p>
           </div>
           {drive.status === "COMPLETED" ? (
-            user?.role !== "ADMIN" ? (
+            canSubmitForDrive ? (
               <Button asChild variant="outline" size="sm">
                 <Link href={`/submit?driveId=${drive.id}`}>
                   Add your experience

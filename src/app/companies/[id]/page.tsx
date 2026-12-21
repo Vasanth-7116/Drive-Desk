@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { checkDriveSubmissionEligibility } from "@/lib/eligibility";
 import {
   recomputeCompanyInsights,
   type RoundPatternItem,
@@ -164,12 +165,20 @@ async function CompanyDetailContent({
               isSignedIn={Boolean(user)}
             />
             {(() => {
-              const latestCompleted = company.drives.find(
-                (d) => d.status === "COMPLETED"
+              const latestEligibleCompleted = company.drives.find(
+                (d) =>
+                  checkDriveSubmissionEligibility(
+                    {
+                      departmentId: user.departmentId,
+                      departmentCode: user.department?.code ?? null,
+                      year: user.year,
+                    },
+                    d
+                  ).eligible
               );
-              return latestCompleted ? (
+              return latestEligibleCompleted ? (
                 <Button asChild size="sm" variant="outline">
-                  <Link href={`/submit?driveId=${latestCompleted.id}`}>
+                  <Link href={`/submit?driveId=${latestEligibleCompleted.id}`}>
                     Submit Experience
                   </Link>
                 </Button>
