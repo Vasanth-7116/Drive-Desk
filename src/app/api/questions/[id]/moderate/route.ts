@@ -3,7 +3,7 @@ import { Difficulty, ModerationStatus } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { recomputeCompanyInsights } from "@/lib/insights";
-import { indexDrive, indexQuestion } from "@/lib/rag";
+import { indexDrive, indexQuestion, removeSourceChunks } from "@/lib/rag";
 
 export async function PATCH(
   request: Request,
@@ -64,4 +64,38 @@ export async function PATCH(
   ]);
 
   return NextResponse.json({ question: updated });
+}
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user || (user.role !== "MODERATOR" && user.role !== "ADMIN")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const { id } = await params;
+  const existing = await db.question.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
+
+  if (!existing) {
+    return NextResponse.json({ error: "Question not found" }, { status: 404 });
+  }
+
+  if (existing.status !== "REJECTED") {
+    return NextResponse.json(
+      { error: "Only rejected questions can be deleted permanently." },
+      { status: 400 }
+    );
+  }
+
+  await db.question.delete({ where: { id } });
+  await removeSourceChunks("QUESTION", id).catch((err) =>
+    console.warn("[RAG_SYNC] Failed to clean deleted question chunks:", err)
+  );
+
+  return NextResponse.json({ deleted: true });
 }
