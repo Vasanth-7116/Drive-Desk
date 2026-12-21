@@ -3,6 +3,7 @@ import { Difficulty, ModerationStatus } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { recomputeCompanyInsights } from "@/lib/insights";
+import { indexDrive, indexQuestion } from "@/lib/rag";
 
 export async function PATCH(
   request: Request,
@@ -57,6 +58,10 @@ export async function PATCH(
   });
 
   await recomputeCompanyInsights(existing.round.drive.companyId);
+  await Promise.allSettled([
+    indexQuestion(id),
+    indexDrive(existing.round.driveId),
+  ]);
 
   return NextResponse.json({ question: updated });
 }

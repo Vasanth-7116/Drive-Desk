@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/navbar";
+import { FloatingChatShell } from "@/components/floating-chat-shell";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -37,6 +39,9 @@ export default function RootLayout({
         <footer className="border-t py-5 text-center text-xs text-muted-foreground">
           Campus Drives Platform — Built for students & placement cells
         </footer>
+        <Suspense fallback={null}>
+          <FloatingChatShell />
+        </Suspense>
       </body>
     </html>
   );

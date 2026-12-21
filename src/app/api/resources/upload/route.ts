@@ -5,6 +5,7 @@ import {
   deletePlacementMaterial,
   uploadPlacementMaterial,
 } from "@/lib/storage";
+import { indexResource } from "@/lib/rag";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -84,6 +85,10 @@ export async function POST(request: Request) {
         uploadedById: user.id,
       },
     });
+
+    await indexResource(resource.id).catch((err) =>
+      console.warn("[RAG_SYNC] Failed to index uploaded resource:", err)
+    );
 
     return NextResponse.json({ resource }, { status: 201 });
   } catch (err) {

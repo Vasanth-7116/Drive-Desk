@@ -135,6 +135,19 @@ export async function createSignedDownloadUrl(
   return data.signedUrl;
 }
 
+export async function downloadPlacementMaterialBuffer(
+  filePath: string
+): Promise<Buffer> {
+  const { bucket } = getStorageConfig();
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.storage.from(bucket).download(filePath);
+  if (error || !data) {
+    throw new Error(error?.message ?? "Failed to download stored file.");
+  }
+  const arrayBuffer = await data.arrayBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
 export async function deletePlacementMaterial(filePath: string): Promise<void> {
   const { bucket } = getStorageConfig();
   const supabase = getSupabaseAdmin();

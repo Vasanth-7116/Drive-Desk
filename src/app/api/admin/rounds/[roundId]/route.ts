@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { RoundStatus, RoundType } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
+import { indexDrive, removeSourceChunks } from "@/lib/rag";
 
 const VALID_ROUND_TYPES = ["APTITUDE", "CODING", "TECHNICAL", "HR", "GD", "OTHER"];
 const VALID_ROUND_STATUSES = ["UPCOMING", "IN_PROGRESS", "COMPLETED"];
@@ -81,6 +82,10 @@ export async function PATCH(
     return round;
   });
 
+  await indexDrive(existing.driveId).catch((err) =>
+    console.warn("[RAG_SYNC] Failed to re-index drive after updating round:", err)
+  );
+
   return NextResponse.json({ round: updated });
 }
 
@@ -94,7 +99,10 @@ export async function DELETE(
   }
 
   const { roundId } = await params;
-  const existing = await db.round.findUnique({ where: { id: roundId } });
+  const existing = await db.round.findUnique({
+    where: { id: roundId },
+    include: { questions: { select: { id: true } } },
+  });
   if (!existing) {
     return NextResponse.json({ error: "Round not found" }, { status: 404 });
   }
@@ -106,6 +114,11 @@ export async function DELETE(
       data: { updatedAt: new Date() },
     });
   });
+
+  await Promise.allSettled([
+    indexDrive(existing.driveId),
+    ...existing.questions.map((q) => removeSourceChunks("QUESTION", q.id)),
+  ]);
 
   return NextResponse.json({ deleted: true });
 }

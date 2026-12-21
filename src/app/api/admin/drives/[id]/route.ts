@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { DriveStatus, PlacementType } from "@prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
+import { indexDrive, removeSourceChunks } from "@/lib/rag";
 
 const ALLOWED_TRANSITIONS: Record<DriveStatus, DriveStatus[]> = {
   UPCOMING: ["UPCOMING", "ONGOING"],
@@ -187,6 +188,10 @@ export async function PATCH(
     });
   });
 
+  await indexDrive(id).catch((err) =>
+    console.warn("[RAG_SYNC] Failed to re-index updated drive:", err)
+  );
+
   return NextResponse.json({ drive: updated });
 }
 
@@ -200,6 +205,16 @@ export async function DELETE(
   }
 
   const { id } = await params;
+  const rounds = await db.round.findMany({
+    where: { driveId: id },
+    select: { questions: { select: { id: true } } },
+  });
   await db.drive.delete({ where: { id } });
+  await Promise.allSettled([
+    removeSourceChunks("DRIVE", id),
+    ...rounds.flatMap((r) =>
+      r.questions.map((q) => removeSourceChunks("QUESTION", q.id))
+    ),
+  ]);
   return NextResponse.json({ deleted: true });
 }

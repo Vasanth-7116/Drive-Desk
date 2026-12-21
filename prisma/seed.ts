@@ -972,6 +972,492 @@ async function main() {
     }
   }
 
+  // Seed companies & resources from the Company Resources sheet
+  const sheetCompanyDefs = [
+    {
+      name: "Tesla",
+      website: "https://www.tesla.com/careers",
+      description:
+        "Electric vehicles, energy storage, and robotics engineering. Evaluates embedded C/C++, firmware, power electronics, and systems problem solving.",
+      irUrl: "https://ir.tesla.com",
+      resources: [
+        { title: "Quarterly Shareholder Update deck (PDF/slides)", tags: ["Company Research", "EV", "Pre-Placement Talk"] },
+        { title: "Annual Report / 10-K (PDF)", tags: ["Company Research", "Financials"] },
+      ],
+    },
+    {
+      name: "Microsoft",
+      website: "https://careers.microsoft.com",
+      description:
+        "Cloud, productivity, and AI software engineering. Focuses on DSA, clean modular coding, system design, and growth mindset.",
+      irUrl: "https://www.microsoft.com/en-us/investor",
+      resources: [
+        { title: "Earnings slides (PPT/PDF)", tags: ["Company Research", "Cloud", "Pre-Placement Talk"] },
+        { title: "Annual Report (PDF)", tags: ["Company Research", "Financials"] },
+      ],
+    },
+    {
+      name: "Apple",
+      website: "https://www.apple.com/careers/",
+      description:
+        "Consumer hardware, silicon, and OS software engineering. Deep focus on CS fundamentals, OS/compilers, hardware-software co-design, and DSA.",
+      irUrl: "https://investor.apple.com/investor-relations/default.aspx",
+      resources: [
+        { title: "Annual Report / 10-K (PDF)", tags: ["Company Research", "Financials"] },
+        { title: "Quarterly earnings reports (PDF)", tags: ["Company Research", "Pre-Placement Talk"] },
+      ],
+    },
+    {
+      name: "NVIDIA",
+      website: "https://www.nvidia.com/en-us/about-nvidia/careers/",
+      description:
+        "GPU architecture, CUDA, AI systems, and VLSI/ASIC engineering. Evaluates C/C++, computer architecture, OS, and digital design.",
+      irUrl: "https://investor.nvidia.com",
+      resources: [
+        { title: "CFO Commentary & earnings presentation (PDF/PPT)", tags: ["Company Research", "AI", "Pre-Placement Talk"] },
+        { title: "Annual Report (PDF)", tags: ["Company Research", "Financials"] },
+      ],
+    },
+    {
+      name: "Amazon",
+      website: "https://www.amazon.jobs/en/teams/university-tech",
+      description:
+        "Global technology & e-commerce company. Emphasizes Leadership Principles, DSA problem solving, and scalable systems.",
+      irUrl: "https://ir.aboutamazon.com",
+      resources: [
+        { title: "Quarterly earnings release (PDF)", tags: ["Company Research", "Pre-Placement Talk"] },
+        { title: "Annual Report & Shareholder Letter (PDF)", tags: ["Company Research", "Leadership Principles"] },
+      ],
+    },
+    {
+      name: "Alphabet (Google)",
+      website: "https://www.google.com/about/careers/applications/",
+      description:
+        "Search, Cloud, Android, and AI research. Known for algorithmic problem solving, graph/DP coding rounds, and large-scale system design.",
+      irUrl: "https://abc.xyz/investor/",
+      resources: [
+        { title: "Earnings slides (PDF)", tags: ["Company Research", "Pre-Placement Talk"] },
+        { title: "Annual Report / 10-K (PDF)", tags: ["Company Research", "Financials"] },
+      ],
+    },
+    {
+      name: "Netflix",
+      website: "https://jobs.netflix.com/",
+      description:
+        "Global streaming & distributed systems engineering. Focuses on high-throughput backend systems, microservices, and culture memo alignment.",
+      irUrl: "https://ir.netflix.net",
+      resources: [
+        { title: "Quarterly Shareholder Letter (PDF)", tags: ["Company Research", "Pre-Placement Talk"] },
+        { title: "Earnings presentation (PDF)", tags: ["Company Research", "Financials"] },
+      ],
+    },
+    {
+      name: "Infosys",
+      website: "https://www.infosys.com/careers/",
+      description:
+        "Global IT services and consulting hiring across engineering branches via InfyTQ, HackWithInfy, and campus drives.",
+      irUrl: "https://www.infosys.com/investors.html",
+      resources: [
+        { title: "Investor presentation (PPT/PDF)", tags: ["Company Research", "Pre-Placement Talk"] },
+        { title: "Integrated Annual Report (PDF)", tags: ["Company Research", "Financials"] },
+      ],
+    },
+    {
+      name: "Tata Consultancy Services",
+      website: "https://www.tcs.com/careers",
+      description:
+        "Enterprise IT services & digital transformation across Ninja, Digital, and Prime campus hiring tracks.",
+      irUrl: "https://www.tcs.com/investor-relations",
+      resources: [
+        { title: "Quarterly results presentation (PDF)", tags: ["Company Research", "Pre-Placement Talk"] },
+        { title: "Annual Report (PDF)", tags: ["Company Research", "Financials"] },
+      ],
+    },
+    {
+      name: "Reliance Industries",
+      website: "https://careers.ril.com/",
+      description:
+        "Energy, Jio digital platforms, and industrial engineering. Recruits Graduate Engineer Trainees across MECH, EEE, ECE, CSE, and IT.",
+      irUrl: "https://www.ril.com/investors",
+      resources: [
+        { title: "Investor presentation (PDF)", tags: ["Company Research", "Pre-Placement Talk"] },
+        { title: "Integrated Annual Report (PDF)", tags: ["Company Research", "Financials"] },
+      ],
+    },
+  ];
+
+  const sheetCompanies: Record<string, { id: string }> = {};
+  for (const def of sheetCompanyDefs) {
+    const company = await prisma.company.upsert({
+      where: { name: def.name },
+      update: {},
+      create: {
+        name: def.name,
+        website: def.website,
+        description: def.description,
+      },
+    });
+    sheetCompanies[def.name] = company;
+
+    for (const resItem of def.resources) {
+      const exists = await prisma.resource.findFirst({
+        where: { companyId: company.id, title: resItem.title },
+      });
+      if (!exists) {
+        await prisma.resource.create({
+          data: {
+            companyId: company.id,
+            title: resItem.title,
+            type: ResourceType.LINK,
+            url: def.irUrl,
+            topicTags: resItem.tags,
+            uploadedById: seedUser.id,
+          },
+        });
+      }
+    }
+  }
+
+  // Additional mock drives for Microsoft, Alphabet (Google), NVIDIA, Tesla, Apple, Netflix, and Reliance Industries
+  const msDrives = await prisma.drive.count({
+    where: { companyId: sheetCompanies["Microsoft"].id },
+  });
+  if (msDrives === 0) {
+    const now = new Date();
+    const in15Days = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
+    const in9Days = new Date(now.getTime() + 9 * 24 * 60 * 60 * 1000);
+    const lastYear = new Date(now.getTime() - 330 * 24 * 60 * 60 * 1000);
+
+    await prisma.drive.create({
+      data: {
+        companyId: sheetCompanies["Microsoft"].id,
+        roleTitle: "Software Engineer (University Grad)",
+        driveDate: in15Days,
+        registrationDeadline: in9Days,
+        status: DriveStatus.UPCOMING,
+        placementType: PlacementType.FULL_TIME,
+        package: "45.0 LPA",
+        eligibleBatch: "2024 - 2028",
+        minCgpa: 7.5,
+        arrearsAllowed: false,
+        notes: "Codility OA followed by 3 onsite technical + AA interviews.",
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+            { departmentId: deptByCode["AIDS"].id },
+            { departmentId: deptByCode["ECE"].id },
+          ],
+        },
+        rounds: {
+          create: [
+            { roundNumber: 1, type: RoundType.CODING, status: RoundStatus.UPCOMING, roundDate: in15Days, description: "2 medium-hard Codility problems (100 mins)" },
+            { roundNumber: 2, type: RoundType.TECHNICAL, status: RoundStatus.UPCOMING, description: "DSA & Problem Solving Interview" },
+            { roundNumber: 3, type: RoundType.TECHNICAL, status: RoundStatus.UPCOMING, description: "Low-level design & OS/DBMS" },
+            { roundNumber: 4, type: RoundType.HR, status: RoundStatus.UPCOMING, description: "As-Appropriate (AA) engineering + culture round" },
+          ],
+        },
+      },
+    });
+
+    const pastMs = await prisma.drive.create({
+      data: {
+        companyId: sheetCompanies["Microsoft"].id,
+        roleTitle: "Software Engineer",
+        driveDate: lastYear,
+        status: DriveStatus.COMPLETED,
+        placementType: PlacementType.FULL_TIME,
+        package: "45.0 LPA",
+        studentsPlaced: 7,
+        offerDetails: "45 LPA CTC (includes base + stocks + joining bonus) for Hyderabad & Bengaluru IDC.",
+        eligibleBatch: "2022 - 2026",
+        minCgpa: 7.0,
+        arrearsAllowed: false,
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+            { departmentId: deptByCode["AIDS"].id },
+          ],
+        },
+      },
+    });
+
+    const msR1 = await prisma.round.create({
+      data: { driveId: pastMs.id, roundNumber: 1, type: RoundType.CODING, status: RoundStatus.COMPLETED, shortlistedCount: 40, description: "Codility 2-question assessment" },
+    });
+    const msR2 = await prisma.round.create({
+      data: { driveId: pastMs.id, roundNumber: 2, type: RoundType.TECHNICAL, status: RoundStatus.COMPLETED, shortlistedCount: 15, description: "Live coding + trees/graphs" },
+    });
+    await prisma.round.create({
+      data: { driveId: pastMs.id, roundNumber: 3, type: RoundType.HR, status: RoundStatus.COMPLETED, shortlistedCount: 7, description: "AA Design & Behavioral" },
+    });
+
+    await prisma.question.createMany({
+      data: [
+        {
+          roundId: msR1.id,
+          text: "Find the minimum number of swaps required to make a string a palindrome (return -1 if impossible).",
+          topicTags: ["DSA", "Greedy", "Strings"],
+          difficulty: Difficulty.MEDIUM,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+        {
+          roundId: msR2.id,
+          text: "Serialize and deserialize a binary tree, and discuss how you would handle skewed trees.",
+          topicTags: ["DSA", "Trees", "System Design"],
+          difficulty: Difficulty.MEDIUM,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+        {
+          roundId: msR2.id,
+          text: "Design a rate limiter for an API gateway using sliding window log vs token bucket.",
+          topicTags: ["System Design", "Backend"],
+          difficulty: Difficulty.HARD,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.PENDING,
+        },
+      ],
+    });
+  }
+
+  const googleDrives = await prisma.drive.count({
+    where: { companyId: sheetCompanies["Alphabet (Google)"].id },
+  });
+  if (googleDrives === 0) {
+    const now = new Date();
+    const in18Days = new Date(now.getTime() + 18 * 24 * 60 * 60 * 1000);
+    const in11Days = new Date(now.getTime() + 11 * 24 * 60 * 60 * 1000);
+    const lastYear = new Date(now.getTime() - 310 * 24 * 60 * 60 * 1000);
+
+    await prisma.drive.create({
+      data: {
+        companyId: sheetCompanies["Alphabet (Google)"].id,
+        roleTitle: "Software Engineering Intern (Summer)",
+        driveDate: in18Days,
+        registrationDeadline: in11Days,
+        status: DriveStatus.UPCOMING,
+        placementType: PlacementType.INTERNSHIP,
+        stipend: "₹1,25,000 / month",
+        internshipDuration: "12 weeks",
+        eligibleBatch: "2025 - 2029",
+        minCgpa: 7.5,
+        arrearsAllowed: false,
+        notes: "Focus heavily on graphs, DP, tries, and clean time/space complexity analysis.",
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+            { departmentId: deptByCode["AIDS"].id },
+          ],
+        },
+        rounds: {
+          create: [
+            { roundNumber: 1, type: RoundType.CODING, status: RoundStatus.UPCOMING, roundDate: in18Days, description: "Google Online Challenge (2 DSA problems)" },
+            { roundNumber: 2, type: RoundType.TECHNICAL, status: RoundStatus.UPCOMING, description: "45-min Google Doc coding interview 1" },
+            { roundNumber: 3, type: RoundType.TECHNICAL, status: RoundStatus.UPCOMING, description: "45-min Google Doc coding interview 2" },
+          ],
+        },
+      },
+    });
+
+    const pastGoogle = await prisma.drive.create({
+      data: {
+        companyId: sheetCompanies["Alphabet (Google)"].id,
+        roleTitle: "Software Engineer L3",
+        driveDate: lastYear,
+        status: DriveStatus.COMPLETED,
+        placementType: PlacementType.FULL_TIME,
+        package: "32.0 LPA",
+        studentsPlaced: 4,
+        offerDetails: "32 LPA base + annual bonus + GSU equity grant for Bengaluru / Hyderabad.",
+        eligibleBatch: "2022 - 2026",
+        minCgpa: 7.5,
+        arrearsAllowed: false,
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+            { departmentId: deptByCode["AIDS"].id },
+          ],
+        },
+      },
+    });
+
+    const gR1 = await prisma.round.create({
+      data: { driveId: pastGoogle.id, roundNumber: 1, type: RoundType.CODING, status: RoundStatus.COMPLETED, shortlistedCount: 22, description: "GOC Online Challenge" },
+    });
+    const gR2 = await prisma.round.create({
+      data: { driveId: pastGoogle.id, roundNumber: 2, type: RoundType.TECHNICAL, status: RoundStatus.COMPLETED, shortlistedCount: 4, description: "2 back-to-back DSA interviews" },
+    });
+
+    await prisma.question.createMany({
+      data: [
+        {
+          roundId: gR1.id,
+          text: "Find the shortest path in a weighted directed graph with at most K discounted edges (modified Dijkstra).",
+          topicTags: ["DSA", "Graphs", "DP"],
+          difficulty: Difficulty.HARD,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+        {
+          roundId: gR2.id,
+          text: "Design an autocomplete search system returning the top 5 most frequent queries for a typed prefix.",
+          topicTags: ["DSA", "Trie", "System Design"],
+          difficulty: Difficulty.MEDIUM,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+      ],
+    });
+  }
+
+  const nvidiaDrives = await prisma.drive.count({
+    where: { companyId: sheetCompanies["NVIDIA"].id },
+  });
+  if (nvidiaDrives === 0) {
+    const now = new Date();
+    const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const in2Days = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
+
+    await prisma.drive.create({
+      data: {
+        companyId: sheetCompanies["NVIDIA"].id,
+        roleTitle: "Systems & ASIC Software Engineer",
+        driveDate: twoDaysAgo,
+        status: DriveStatus.ONGOING,
+        placementType: PlacementType.INTERN_PPO,
+        package: "28.0 LPA",
+        stipend: "₹75,000 / month",
+        internshipDuration: "6 months",
+        eligibleBatch: "2024 - 2028",
+        minCgpa: 7.5,
+        arrearsAllowed: false,
+        notes: "Shortlisted candidates for Technical Round 3 check Placement Hall 1.",
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["ECE"].id },
+            { departmentId: deptByCode["EEE"].id },
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+          ],
+        },
+        rounds: {
+          create: [
+            { roundNumber: 1, type: RoundType.APTITUDE, status: RoundStatus.COMPLETED, roundDate: twoDaysAgo, shortlistedCount: 54, description: "C pointers, OS, Digital Logic & Computer Architecture MCQs" },
+            { roundNumber: 2, type: RoundType.CODING, status: RoundStatus.COMPLETED, roundDate: yesterday, shortlistedCount: 18, description: "Bit manipulation & memory management coding round" },
+            { roundNumber: 3, type: RoundType.TECHNICAL, status: RoundStatus.IN_PROGRESS, roundDate: now, description: "Deep dive on OS kernels, Verilog/C++, and cache coherence" },
+            { roundNumber: 4, type: RoundType.HR, status: RoundStatus.UPCOMING, roundDate: in2Days, description: "Hiring manager & culture discussion" },
+          ],
+        },
+      },
+    });
+  }
+
+  const teslaDrives = await prisma.drive.count({
+    where: { companyId: sheetCompanies["Tesla"].id },
+  });
+  if (teslaDrives === 0) {
+    const now = new Date();
+    const pastDate = new Date(now.getTime() - 220 * 24 * 60 * 60 * 1000);
+    const pastTesla = await prisma.drive.create({
+      data: {
+        companyId: sheetCompanies["Tesla"].id,
+        roleTitle: "Firmware & Embedded Systems Intern",
+        driveDate: pastDate,
+        status: DriveStatus.COMPLETED,
+        placementType: PlacementType.INTERNSHIP,
+        stipend: "₹90,000 / month",
+        internshipDuration: "6 months",
+        studentsPlaced: 3,
+        offerDetails: "6-month paid firmware internship with PPO evaluation based on BMS CAN stack project.",
+        eligibleBatch: "2023 - 2027",
+        minCgpa: 7.5,
+        arrearsAllowed: false,
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["ECE"].id },
+            { departmentId: deptByCode["EEE"].id },
+            { departmentId: deptByCode["CSE"].id },
+          ],
+        },
+      },
+    });
+    const tR1 = await prisma.round.create({
+      data: { driveId: pastTesla.id, roundNumber: 1, type: RoundType.CODING, status: RoundStatus.COMPLETED, shortlistedCount: 16, description: "Embedded C bit-packing & circular buffer coding" },
+    });
+    const tR2 = await prisma.round.create({
+      data: { driveId: pastTesla.id, roundNumber: 2, type: RoundType.TECHNICAL, status: RoundStatus.COMPLETED, shortlistedCount: 5, description: "RTOS, SPI/CAN debugging, and pointer arithmetic" },
+    });
+    await prisma.round.create({
+      data: { driveId: pastTesla.id, roundNumber: 3, type: RoundType.HR, status: RoundStatus.COMPLETED, shortlistedCount: 3, description: "Team fit" },
+    });
+    await prisma.question.createMany({
+      data: [
+        {
+          roundId: tR1.id,
+          text: "Implement a lock-free ring buffer in C for single-producer single-consumer UART ISR communication.",
+          topicTags: ["Embedded C", "Concurrency", "Data Structures"],
+          difficulty: Difficulty.HARD,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+        {
+          roundId: tR2.id,
+          text: "How does priority inversion happen in an RTOS and how does priority inheritance solve it?",
+          topicTags: ["RTOS", "OS", "Embedded Systems"],
+          difficulty: Difficulty.MEDIUM,
+          submittedById: demoStudent.id,
+          status: ModerationStatus.APPROVED,
+        },
+      ],
+    });
+  }
+
+  const relianceDrives = await prisma.drive.count({
+    where: { companyId: sheetCompanies["Reliance Industries"].id },
+  });
+  if (relianceDrives === 0) {
+    const now = new Date();
+    const in16Days = new Date(now.getTime() + 16 * 24 * 60 * 60 * 1000);
+    const in10Days = new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000);
+    await prisma.drive.create({
+      data: {
+        companyId: sheetCompanies["Reliance Industries"].id,
+        roleTitle: "Graduate Engineer Trainee (GET)",
+        driveDate: in16Days,
+        registrationDeadline: in10Days,
+        status: DriveStatus.UPCOMING,
+        placementType: PlacementType.FULL_TIME,
+        package: "9.0 LPA",
+        eligibleBatch: "2024 - 2028",
+        minCgpa: 6.5,
+        arrearsAllowed: false,
+        notes: "Aptitude + core domain test across Mechanical, Electrical, Electronics, and Jio Digital Software.",
+        eligibleDepartments: {
+          create: [
+            { departmentId: deptByCode["MECH"].id },
+            { departmentId: deptByCode["EEE"].id },
+            { departmentId: deptByCode["ECE"].id },
+            { departmentId: deptByCode["CSE"].id },
+            { departmentId: deptByCode["IT"].id },
+          ],
+        },
+        rounds: {
+          create: [
+            { roundNumber: 1, type: RoundType.APTITUDE, status: RoundStatus.UPCOMING, roundDate: in16Days, description: "Quantitative aptitude + branch core test" },
+            { roundNumber: 2, type: RoundType.TECHNICAL, status: RoundStatus.UPCOMING, description: "Technical panel interview" },
+            { roundNumber: 3, type: RoundType.HR, status: RoundStatus.UPCOMING, description: "HR & plant/office allocation" },
+          ],
+        },
+      },
+    });
+  }
+
   // Backfill eligibleBatch on seeded drives if not already set
   await prisma.drive.updateMany({
     where: {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { deletePlacementMaterial } from "@/lib/storage";
+import { removeSourceChunks } from "@/lib/rag";
 
 export async function DELETE(
   _request: Request,
@@ -34,5 +35,8 @@ export async function DELETE(
   }
 
   await db.resource.delete({ where: { id } });
+  await removeSourceChunks("RESOURCE", id).catch((err) =>
+    console.warn("[RAG_SYNC] Failed to remove resource chunks:", err)
+  );
   return NextResponse.json({ deleted: true });
 }

@@ -20,6 +20,7 @@ import {
   ROUND_TYPE_LABELS,
 } from "@/lib/format";
 import { BookmarkButton } from "@/components/bookmark-button";
+import { CompanyPrepSummaryCard } from "@/components/company-prep-summary-card";
 import { DriveCard } from "@/components/drive-card";
 import { ResourceCard } from "@/components/resource-card";
 import { Badge } from "@/components/ui/badge";
@@ -244,6 +245,15 @@ async function CompanyDetailContent({
           </CardContent>
         </Card>
       </section>
+
+      <CompanyPrepSummaryCard
+        companyId={company.id}
+        companyName={company.name}
+        initialSummary={insight?.prepSummary ?? null}
+        initialGeneratedAt={
+          insight?.prepSummary ? insight.generatedAt.toISOString() : null
+        }
+      />
 
       <Tabs defaultValue="drives" className="space-y-4">
         <TabsList>

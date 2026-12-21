@@ -88,6 +88,7 @@ model User {
   submittedQuestions Question[]
   uploadedResources  Resource[]
   bookmarks          Bookmark[]
+  chatSessions       ChatSession[]
 
   @@map("user")
 }
@@ -148,6 +149,8 @@ model Company {
   resources   Resource[]
   aiInsights  AiInsight[]
   bookmarks   Bookmark[]
+  docChunks   DocumentChunk[]
+  chatSessions ChatSession[]
 }
 
 model Drive {
@@ -250,4 +253,62 @@ model Bookmark {
   company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@id([userId, companyId])
+}
+
+enum RagSourceType {
+  DRIVE
+  RESOURCE
+  QUESTION
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+model DocumentChunk {
+  id         String                               @id @default(cuid())
+  sourceType RagSourceType
+  sourceId   String
+  companyId  String?
+  company    Company?                             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  driveId    String?
+  title      String
+  sourceUrl  String
+  chunkIndex Int
+  content    String
+  metadata   Json?
+  embedding  Unsupported("extensions.vector(768)")?
+  createdAt  DateTime                             @default(now())
+  updatedAt  DateTime                             @updatedAt
+
+  @@unique([sourceType, sourceId, chunkIndex])
+  @@index([companyId])
+  @@index([sourceType, sourceId])
+}
+
+model ChatSession {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String        @default("New chat")
+  companyId String?
+  company   Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  messages  ChatMessage[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      ChatRole
+  content   String
+  sources   Json?
+  createdAt DateTime    @default(now())
+
+  @@index([sessionId, createdAt])
 }
