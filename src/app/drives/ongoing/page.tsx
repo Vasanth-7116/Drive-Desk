@@ -8,21 +8,11 @@ import { requireUser } from "@/lib/session";
 import { FilterableOngoingDrives } from "@/components/filterable-drives-views";
 import { Button } from "@/components/ui/button";
 
-interface OngoingSearchParams {
-  dept?: string;
-  q?: string;
-}
-
-async function OngoingDrivesContent({
-  searchParams,
-}: {
-  searchParams: Promise<OngoingSearchParams>;
-}) {
+async function OngoingDrivesContent() {
   await requireUser();
-  const [departments, drives, params] = await Promise.all([
+  const [departments, drives] = await Promise.all([
     getCachedDepartments(),
     getCachedDrivesForListing("ONGOING"),
-    searchParams,
   ]);
 
   const serializedDrives = drives.map((d) => ({
@@ -42,19 +32,11 @@ async function OngoingDrivesContent({
     <FilterableOngoingDrives
       drives={serializedDrives}
       departments={departments}
-      initialFilters={{
-        q: params.q?.trim() ?? "",
-        dept: params.dept ?? "",
-      }}
     />
   );
 }
 
-export default function OngoingDrivesPage({
-  searchParams,
-}: {
-  searchParams: Promise<OngoingSearchParams>;
-}) {
+export default function OngoingDrivesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -85,7 +67,7 @@ export default function OngoingDrivesPage({
           </div>
         }
       >
-        <OngoingDrivesContent searchParams={searchParams} />
+        <OngoingDrivesContent />
       </Suspense>
     </div>
   );

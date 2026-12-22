@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AddResourceForm } from "@/components/add-resource-form";
 import { InstantFilterBar } from "@/components/instant-filter-bar";
 import { ResourceCard, type ResourceCardData } from "@/components/resource-card";
@@ -25,25 +26,21 @@ function syncResourceQuery(paramsObj: Record<string, string>) {
 export function FilterableResourcesView({
   resources,
   companies,
-  initialFilters,
   isSignedIn,
   canManageMaterials,
 }: {
   resources: ResourceCardData[];
   companies: CompanyOption[];
-  initialFilters: {
-    q: string;
-    tag: string;
-    companyId: string;
-    type: string;
-  };
   isSignedIn: boolean;
   canManageMaterials: boolean;
 }) {
-  const [q, setQ] = useState(initialFilters.q);
-  const [tag, setTag] = useState(initialFilters.tag);
-  const [companyId, setCompanyId] = useState(initialFilters.companyId);
-  const [type, setType] = useState(initialFilters.type);
+  const searchParams = useSearchParams();
+  const [q, setQ] = useState(() => searchParams.get("q")?.trim() ?? "");
+  const [tag, setTag] = useState(() => searchParams.get("tag")?.trim() ?? "");
+  const [companyId, setCompanyId] = useState(
+    () => searchParams.get("companyId") ?? ""
+  );
+  const [type, setType] = useState(() => searchParams.get("type") ?? "");
 
   useEffect(() => {
     syncResourceQuery({ q, tag, companyId, type });

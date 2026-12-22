@@ -9,24 +9,12 @@ import { requireUser } from "@/lib/session";
 import { FilterablePastDrives } from "@/components/filterable-drives-views";
 import { Button } from "@/components/ui/button";
 
-interface PastSearchParams {
-  dept?: string;
-  companyId?: string;
-  year?: string;
-  q?: string;
-}
-
-async function PastDrivesContent({
-  searchParams,
-}: {
-  searchParams: Promise<PastSearchParams>;
-}) {
+async function PastDrivesContent() {
   await requireUser();
-  const [departments, companies, drives, params] = await Promise.all([
+  const [departments, companies, drives] = await Promise.all([
     getCachedDepartments(),
     getCachedCompanies(),
     getCachedDrivesForListing("COMPLETED"),
-    searchParams,
   ]);
 
   const years = Array.from(
@@ -47,21 +35,11 @@ async function PastDrivesContent({
       companies={companies}
       departments={departments}
       years={years}
-      initialFilters={{
-        q: params.q?.trim() ?? "",
-        companyId: params.companyId ?? "",
-        dept: params.dept ?? "",
-        year: params.year ?? "",
-      }}
     />
   );
 }
 
-export default function PastDrivesPage({
-  searchParams,
-}: {
-  searchParams: Promise<PastSearchParams>;
-}) {
+export default function PastDrivesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -86,7 +64,7 @@ export default function PastDrivesPage({
           </div>
         }
       >
-        <PastDrivesContent searchParams={searchParams} />
+        <PastDrivesContent />
       </Suspense>
     </div>
   );

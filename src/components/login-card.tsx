@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { GraduationCap, ShieldCheck, UserCheck } from "lucide-react";
+import { GraduationCap, Loader2, ShieldCheck, UserCheck } from "lucide-react";
 import { signIn } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -23,7 +22,6 @@ export function LoginCard({
   error?: string;
   showDemoLogin: boolean;
 }) {
-  const router = useRouter();
   const [loading, setLoading] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -31,11 +29,16 @@ export function LoginCard({
     setLoading("google");
     setAuthError(null);
     try {
-      await signIn.social({
+      const result = await signIn.social({
         provider: "google",
         callbackURL: "/",
       });
-    } finally {
+      if (result?.error) {
+        setAuthError(result.error.message ?? "Google sign-in failed.");
+        setLoading(null);
+      }
+    } catch {
+      setAuthError("Unable to start Google sign-in.");
       setLoading(null);
     }
   }
@@ -57,13 +60,12 @@ export function LoginCard({
           result.error.message ??
             "Demo login failed. Make sure seed script has been run."
         );
+        setLoading(null);
         return;
       }
-      router.push("/");
-      router.refresh();
+      window.location.replace("/");
     } catch {
       setAuthError("Unable to sign in with demo account.");
-    } finally {
       setLoading(null);
     }
   }
@@ -96,6 +98,9 @@ export function LoginCard({
           className="w-full"
           size="lg"
         >
+          {loading === "google" && (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          )}
           {loading === "google"
             ? "Redirecting to Google..."
             : "Continue with Google"}

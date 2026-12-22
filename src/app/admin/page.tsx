@@ -1,41 +1,20 @@
 import { Suspense } from "react";
 import { requireRole } from "@/lib/session";
+import { getCachedAdminCatalog } from "@/lib/cached-data";
 import { db } from "@/lib/db";
 import { AdminPanel } from "@/components/admin-panel";
 
 async function AdminContent() {
   await requireRole(["ADMIN"]);
 
-  const [drives, companies, departments, users, resources] = await Promise.all([
-    db.drive.findMany({
-      orderBy: [{ status: "asc" }, { driveDate: "desc" }],
-      include: {
-        company: { select: { name: true } },
-        eligibleDepartments: {
-          include: { department: { select: { id: true, code: true } } },
-        },
-        rounds: {
-          orderBy: { roundNumber: "asc" },
-        },
-      },
-    }),
-    db.company.findMany({
-      orderBy: { name: "asc" },
-      include: { _count: { select: { drives: true } } },
-    }),
-    db.department.findMany({ orderBy: { code: "asc" } }),
-    db.user.findMany({
-      orderBy: { createdAt: "desc" },
-      include: { department: { select: { code: true } } },
-    }),
-    db.resource.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        company: { select: { id: true, name: true } },
-        uploadedBy: { select: { name: true } },
-      },
-    }),
-  ]);
+  const [{ drives, companies, departments, resources }, users] =
+    await Promise.all([
+      getCachedAdminCatalog(),
+      db.user.findMany({
+        orderBy: { createdAt: "desc" },
+        include: { department: { select: { code: true } } },
+      }),
+    ]);
 
   return (
     <AdminPanel

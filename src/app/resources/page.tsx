@@ -3,23 +3,11 @@ import { getCachedCompanies, getCachedResources } from "@/lib/cached-data";
 import { requireUser } from "@/lib/session";
 import { FilterableResourcesView } from "@/components/filterable-resources-view";
 
-interface ResourcesSearchParams {
-  companyId?: string;
-  tag?: string;
-  type?: string;
-  q?: string;
-}
-
-async function ResourcesContent({
-  searchParams,
-}: {
-  searchParams: Promise<ResourcesSearchParams>;
-}) {
+async function ResourcesContent() {
   const user = await requireUser();
-  const [companies, resources, params] = await Promise.all([
+  const [companies, resources] = await Promise.all([
     getCachedCompanies(),
     getCachedResources(),
-    searchParams,
   ]);
 
   const canManageMaterials =
@@ -43,23 +31,13 @@ async function ResourcesContent({
     <FilterableResourcesView
       resources={serializedResources}
       companies={companies}
-      initialFilters={{
-        q: params.q?.trim() ?? "",
-        tag: params.tag?.trim() ?? "",
-        companyId: params.companyId ?? "",
-        type: params.type ?? "",
-      }}
       isSignedIn={Boolean(user)}
       canManageMaterials={canManageMaterials}
     />
   );
 }
 
-export default function ResourcesPage({
-  searchParams,
-}: {
-  searchParams: Promise<ResourcesSearchParams>;
-}) {
+export default function ResourcesPage() {
   return (
     <div className="space-y-6">
       <div>
@@ -77,7 +55,7 @@ export default function ResourcesPage({
           </div>
         }
       >
-        <ResourcesContent searchParams={searchParams} />
+        <ResourcesContent />
       </Suspense>
     </div>
   );

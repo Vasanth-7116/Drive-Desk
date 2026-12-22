@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { db } from "@/lib/db";
+import { getCachedCompletedDrivesForSubmit } from "@/lib/cached-data";
 import {
   checkDriveSubmissionEligibility,
   formatBatchFromGradYear,
@@ -49,17 +50,7 @@ async function SubmitContent({
   const { driveId } = await searchParams;
 
   const [completedDrives, mySubmissions, requestedDrive] = await Promise.all([
-    db.drive.findMany({
-      where: { status: "COMPLETED" },
-      orderBy: { driveDate: "desc" },
-      include: {
-        company: { select: { name: true } },
-        eligibleDepartments: {
-          include: { department: { select: { code: true } } },
-        },
-        rounds: { orderBy: { roundNumber: "asc" } },
-      },
-    }),
+    getCachedCompletedDrivesForSubmit(),
     db.question.findMany({
       where: { submittedById: user.id },
       orderBy: { createdAt: "desc" },

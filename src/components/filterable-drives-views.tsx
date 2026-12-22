@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Activity } from "lucide-react";
 import { DriveCard, type DriveCardData } from "@/components/drive-card";
 import {
@@ -62,27 +63,23 @@ function matchesDepartment(
 export function FilterableUpcomingDrives({
   drives,
   departments,
-  initialFilters,
   studentProfile,
 }: {
   drives: DriveCardData[];
   departments: DepartmentOption[];
-  initialFilters: {
-    q: string;
-    dept: string;
-    type: string;
-    eligibleOnly: boolean;
-  };
   studentProfile?: {
     departmentId: string | null;
     departmentCode: string | null;
     cgpa: number | null;
   } | null;
 }) {
-  const [q, setQ] = useState(initialFilters.q);
-  const [dept, setDept] = useState(initialFilters.dept);
-  const [type, setType] = useState(initialFilters.type);
-  const [eligibleOnly, setEligibleOnly] = useState(initialFilters.eligibleOnly);
+  const searchParams = useSearchParams();
+  const [q, setQ] = useState(() => searchParams.get("q")?.trim() ?? "");
+  const [dept, setDept] = useState(() => searchParams.get("dept") ?? "");
+  const [type, setType] = useState(() => searchParams.get("type") ?? "");
+  const [eligibleOnly, setEligibleOnly] = useState(
+    () => searchParams.get("eligibleOnly") === "1"
+  );
 
   useEffect(() => {
     syncUrlQuery({
@@ -193,14 +190,13 @@ export function FilterableUpcomingDrives({
 export function FilterableOngoingDrives({
   drives,
   departments,
-  initialFilters,
 }: {
   drives: OngoingDriveCardData[];
   departments: DepartmentOption[];
-  initialFilters: { q: string; dept: string };
 }) {
-  const [q, setQ] = useState(initialFilters.q);
-  const [dept, setDept] = useState(initialFilters.dept);
+  const searchParams = useSearchParams();
+  const [q, setQ] = useState(() => searchParams.get("q")?.trim() ?? "");
+  const [dept, setDept] = useState(() => searchParams.get("dept") ?? "");
 
   useEffect(() => {
     syncUrlQuery({ q, dept });
@@ -287,23 +283,19 @@ export function FilterablePastDrives({
   companies,
   departments,
   years,
-  initialFilters,
 }: {
   drives: DriveCardData[];
   companies: CompanyOption[];
   departments: DepartmentOption[];
   years: number[];
-  initialFilters: {
-    q: string;
-    companyId: string;
-    dept: string;
-    year: string;
-  };
 }) {
-  const [q, setQ] = useState(initialFilters.q);
-  const [companyId, setCompanyId] = useState(initialFilters.companyId);
-  const [dept, setDept] = useState(initialFilters.dept);
-  const [year, setYear] = useState(initialFilters.year);
+  const searchParams = useSearchParams();
+  const [q, setQ] = useState(() => searchParams.get("q")?.trim() ?? "");
+  const [companyId, setCompanyId] = useState(
+    () => searchParams.get("companyId") ?? ""
+  );
+  const [dept, setDept] = useState(() => searchParams.get("dept") ?? "");
+  const [year, setYear] = useState(() => searchParams.get("year") ?? "");
 
   useEffect(() => {
     syncUrlQuery({ q, companyId, dept, year });

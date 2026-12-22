@@ -8,23 +8,11 @@ import { requireUser } from "@/lib/session";
 import { FilterableUpcomingDrives } from "@/components/filterable-drives-views";
 import { Button } from "@/components/ui/button";
 
-interface UpcomingSearchParams {
-  dept?: string;
-  type?: string;
-  q?: string;
-  eligibleOnly?: string;
-}
-
-async function UpcomingDrivesContent({
-  searchParams,
-}: {
-  searchParams: Promise<UpcomingSearchParams>;
-}) {
+async function UpcomingDrivesContent() {
   const user = await requireUser();
-  const [departments, drives, params] = await Promise.all([
+  const [departments, drives] = await Promise.all([
     getCachedDepartments(),
     getCachedDrivesForListing("UPCOMING"),
-    searchParams,
   ]);
 
   const serializedDrives = drives.map((d) => ({
@@ -39,12 +27,6 @@ async function UpcomingDrivesContent({
     <FilterableUpcomingDrives
       drives={serializedDrives}
       departments={departments}
-      initialFilters={{
-        q: params.q?.trim() ?? "",
-        dept: params.dept ?? "",
-        type: params.type ?? "",
-        eligibleOnly: params.eligibleOnly === "1",
-      }}
       studentProfile={
         user.role === "STUDENT"
           ? {
@@ -58,11 +40,7 @@ async function UpcomingDrivesContent({
   );
 }
 
-export default function UpcomingDrivesPage({
-  searchParams,
-}: {
-  searchParams: Promise<UpcomingSearchParams>;
-}) {
+export default function UpcomingDrivesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -86,7 +64,7 @@ export default function UpcomingDrivesPage({
           </div>
         }
       >
-        <UpcomingDrivesContent searchParams={searchParams} />
+        <UpcomingDrivesContent />
       </Suspense>
     </div>
   );

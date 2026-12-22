@@ -222,3 +222,56 @@ export async function getCachedModerationData() {
     rejectedTotal,
   };
 }
+
+export async function getCachedCompletedDrivesForSubmit() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("drives", "companies", "departments");
+
+  return db.drive.findMany({
+    where: { status: "COMPLETED" },
+    orderBy: { driveDate: "desc" },
+    include: {
+      company: { select: { name: true } },
+      eligibleDepartments: {
+        include: { department: { select: { code: true } } },
+      },
+      rounds: { orderBy: { roundNumber: "asc" } },
+    },
+  });
+}
+
+export async function getCachedAdminCatalog() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("drives", "companies", "departments", "resources");
+
+  const [drives, companies, departments, resources] = await Promise.all([
+    db.drive.findMany({
+      orderBy: [{ status: "asc" }, { driveDate: "desc" }],
+      include: {
+        company: { select: { name: true } },
+        eligibleDepartments: {
+          include: { department: { select: { id: true, code: true } } },
+        },
+        rounds: {
+          orderBy: { roundNumber: "asc" },
+        },
+      },
+    }),
+    db.company.findMany({
+      orderBy: { name: "asc" },
+      include: { _count: { select: { drives: true } } },
+    }),
+    db.department.findMany({ orderBy: { code: "asc" } }),
+    db.resource.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        company: { select: { id: true, name: true } },
+        uploadedBy: { select: { name: true } },
+      },
+    }),
+  ]);
+
+  return { drives, companies, departments, resources };
+}

@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { LogIn, LogOut, User as UserIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Loader2, LogIn, LogOut, User as UserIcon } from "lucide-react";
 import { signOut } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,8 +18,8 @@ interface UserMenuProps {
 }
 
 export function UserMenu({ user }: UserMenuProps) {
-  const router = useRouter();
   const pathname = usePathname();
+  const [signingOut, setSigningOut] = useState(false);
 
   if (!user) {
     if (pathname === "/login") {
@@ -26,7 +27,7 @@ export function UserMenu({ user }: UserMenuProps) {
     }
     return (
       <Button asChild size="sm">
-        <Link href="/login">
+        <Link href="/login" prefetch={true}>
           <LogIn className="mr-1.5 h-4 w-4" />
           Sign in
         </Link>
@@ -35,15 +36,20 @@ export function UserMenu({ user }: UserMenuProps) {
   }
 
   async function handleSignOut() {
-    await signOut();
-    router.push("/login");
-    router.refresh();
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      window.location.replace("/login");
+    }
   }
 
   return (
     <div className="flex items-center gap-2">
       <Link
         href="/profile"
+        prefetch={true}
         className="flex items-center gap-2 rounded-md border px-2.5 py-1 text-sm hover:bg-muted transition-colors"
       >
         <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />
@@ -65,10 +71,15 @@ export function UserMenu({ user }: UserMenuProps) {
         variant="ghost"
         size="icon-sm"
         onClick={handleSignOut}
-        title="Sign out"
+        disabled={signingOut}
+        title={signingOut ? "Signing out..." : "Sign out"}
         aria-label="Sign out"
       >
-        <LogOut className="h-4 w-4" />
+        {signingOut ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <LogOut className="h-4 w-4" />
+        )}
       </Button>
     </div>
   );
