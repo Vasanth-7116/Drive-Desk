@@ -33,12 +33,34 @@ export function isBootstrapAdmin(email: string): boolean {
   return adminEmails.includes(email.trim().toLowerCase());
 }
 
+const resolvedBaseUrl =
+  process.env.BETTER_AUTH_URL?.trim() ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "http://localhost:3000");
+
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      resolvedBaseUrl,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : undefined,
+      process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+      "http://localhost:3000",
+    ].filter((v): v is string => Boolean(v))
+  )
+);
+
 export const auth = betterAuth({
   database: prismaAdapter(db, {
     provider: "postgresql",
   }),
   secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+  baseURL: resolvedBaseUrl,
+  trustedOrigins,
   session: {
     cookieCache: {
       enabled: true,

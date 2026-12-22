@@ -8,6 +8,8 @@ import {
 import { indexResource } from "@/lib/rag";
 import { invalidateResourceCache } from "@/lib/cache-tags";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) {

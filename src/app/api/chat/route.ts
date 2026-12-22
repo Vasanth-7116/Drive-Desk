@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { answerPlacementQuestion } from "@/lib/rag/retrieve";
 
+export const maxDuration = 60;
+
 function buildSessionTitle(message: string): string {
   const singleLine = message.replace(/\s+/g, " ").trim();
   if (singleLine.length <= 52) return singleLine;
